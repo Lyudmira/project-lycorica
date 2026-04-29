@@ -1,0 +1,5 @@
+# FastAPI backend + websocket smokes (+ OpenAI client for optional LLM wiring)
+fastapi
+uvicorn[standard]
+openai
+websockets

@@ -1,5 +1,7 @@
 # silent-terminal-demo (Project Lycorica test bench)
 
+Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`**, **`requirements-app.txt`** (and **`requirements-dflash.in`** for inference).
+
 Thin **FastAPI** backend plus **static frontend** for validating a future real-time pipeline: **WebSocket fake stream** → optional **WAV replay** → **ASR adapter (currently `FakeASR`)** → **`vLLM` (Qwen + DFlash speculative decoding)** → **translation**. Real ASR is not wired yet; speculative draft text in the UI remains a placeholder on the full chain.
 
 Separate virtualenvs keep the app light and `vLLM`/CUDA heavy deps isolated:

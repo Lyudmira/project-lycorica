@@ -1,0 +1,13 @@
+# Do NOT blindly pip-install this file alone.
+#
+# Install order:
+#   1) PyTorch CUDA build matching your NVIDIA driver — see SETUP_ENVS.md and pytorch.org .
+#   2) Optional: FlashAttention v2 — required if scripts use `--attention-backend flash_attn`
+#      (often: pip install flash-attn ; build env must match Torch/CUDA precisely).
+#   3) vLLM compatible with PyTorch CUDA — see docs.vllm.ai for version matrix.
+#
+# Typical extra packages used by benchmarks / smoke:
+openai>=1.0
+
+# After install, optionally:
+#   .venv-dflash/bin/python -m pip freeze > requirements-dfreeze.local.txt
