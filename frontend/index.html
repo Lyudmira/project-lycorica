@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Silent Terminal Demo</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0b0b0d;
+      color: #f5f5f5;
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px;
+    }
+    button {
+      padding: 10px 18px;
+      font-size: 16px;
+      border-radius: 10px;
+      border: 0;
+      cursor: pointer;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    .panel {
+      margin-top: 20px;
+      padding: 24px;
+      border-radius: 18px;
+      background: #17171c;
+      min-height: 120px;
+    }
+    .label {
+      color: #9ca3af;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    .hint {
+      color: #6b7280;
+      font-size: 13px;
+      margin-top: 16px;
+    }
+    .asr {
+      font-size: 24px;
+      color: #d1d5db;
+      margin-bottom: 20px;
+    }
+    .translation {
+      font-size: 36px;
+      line-height: 1.35;
+      font-weight: 650;
+    }
+    .draft {
+      color: #888;
+    }
+    .debug {
+      white-space: pre-wrap;
+      font-size: 12px;
+      color: #9ca3af;
+      max-height: 300px;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Silent Terminal Demo</h1>
+
+    <!-- draft_preview / draft_commit: only populated by the fake stream for now; real DFlash speculative UI is deferred. -->
+    <div>
+      <button id="start" type="button">Start fake stream</button>
+      <button id="replay" type="button">Start replay clock</button>
+      <button id="translate" type="button">Test DFlash translation</button>
+      <button id="replay_asr" type="button">Start replay + ASR (fake)</button>
+    </div>
+    <p class="hint">WebSocket connects on first button click (not on page load).</p>
+
+    <div class="panel">
+      <div class="label">ASR</div>
+      <div id="asr" class="asr">&mdash;</div>
+    </div>
+
+    <div class="panel">
+      <div class="label">Translation</div>
+      <div id="translation" class="translation">&mdash;<span id="draft" class="draft"></span></div>
+    </div>
+
+    <div class="panel">
+      <div class="label">Debug events</div>
+      <div id="debug" class="debug"></div>
+    </div>
+  </div>
+
+<script>
+let ws;
+let stableText = "";
+let draftText = "";
+
+function log(obj) {
+  const debug = document.getElementById("debug");
+  debug.textContent += JSON.stringify(obj) + "\n";
+  debug.scrollTop = debug.scrollHeight;
+}
+
+function render() {
+  document.getElementById("translation").innerHTML =
+    stableText +
+    '<span id="draft" class="draft">' +
+    draftText +
+    "</span>";
+}
+
+function onMessage(event) {
+  const msg = JSON.parse(event.data);
+  log(msg);
+
+  if (msg.type === "asr_partial") {
+    document.getElementById("asr").textContent = msg.text;
+  }
+
+  if (msg.type === "translation_partial") {
+    stableText = msg.text;
+    draftText = "";
+    render();
+  }
+
+  if (msg.type === "draft_preview") {
+    draftText = msg.text;
+    render();
+  }
+
+  if (msg.type === "draft_commit") {
+    stableText = stableText + draftText;
+    draftText = "";
+    render();
+  }
+
+  if (msg.type === "translation_final") {
+    stableText = msg.text;
+    draftText = "";
+    render();
+  }
+}
+
+function createSocket() {
+  const socket = new WebSocket(`ws://${location.host}/ws/session`);
+  socket.addEventListener("message", onMessage);
+  socket.addEventListener("open", () => {
+    log({ type: "client", message: "websocket open" });
+  });
+  socket.addEventListener("close", () => {
+    log({ type: "client", message: "websocket closed" });
+  });
+  return socket;
+}
+
+/**
+ * Opens the WebSocket on first use and runs fn when connected.
+ */
+function withConnection(fn) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    fn();
+    return;
+  }
+  if (ws && ws.readyState === WebSocket.CONNECTING) {
+    ws.addEventListener("open", () => fn(), { once: true });
+    return;
+  }
+  ws = createSocket();
+  ws.addEventListener("open", () => fn(), { once: true });
+}
+
+document.getElementById("start").onclick = () => {
+  withConnection(() => {
+    ws.send(JSON.stringify({ type: "start_fake" }));
+  });
+};
+
+document.getElementById("replay").onclick = () => {
+  withConnection(() => {
+    ws.send(
+      JSON.stringify({ type: "start_replay", file: "zh_clear.wav" })
+    );
+  });
+};
+
+document.getElementById("translate").onclick = () => {
+  withConnection(() => {
+    ws.send(
+      JSON.stringify({
+        type: "translate_text",
+        utterance_id: "u-text",
+        text: "我想咨询一下学校的支持服务和可以申请的资源。",
+      })
+    );
+  });
+};
+
+document.getElementById("replay_asr").onclick = () => {
+  withConnection(() => {
+    ws.send(
+      JSON.stringify({ type: "start_replay_asr", file: "zh_clear.wav" })
+    );
+  });
+};
+</script>
+</body>
+</html>
