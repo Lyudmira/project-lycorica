@@ -15,8 +15,10 @@ export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 HOST="${VLLM_HOST:-0.0.0.0}"
 PORT="${VLLM_PORT:-8000}"
 
+# Text-only: same as Qwen README / vLLM Qwen3.5 recipes (--language-model-only).
 # Tuned for ~12GB cards; raise max-model-len if you have headroom.
 exec .venv-dflash/bin/vllm serve QuantTrio/Qwen3.5-4B-AWQ \
+  --language-model-only \
   --speculative-config '{"method": "dflash", "model": "z-lab/Qwen3.5-4B-DFlash", "num_speculative_tokens": 15}' \
   --attention-backend flash_attn \
   --max-num-batched-tokens 8192 \
