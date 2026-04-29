@@ -9,7 +9,8 @@
 #
 # Defaults target ~12GB GPUs (e.g. RTX 3080 Ti): OOM after torch.compile was fixed by
 # --enforce-eager (skip CUDA graph capture), lower max-model-len / batched tokens, and
-# fewer speculative tokens. Override with env vars below if you have headroom.
+# fewer speculative tokens. DFlash is always on; AWQ+Qwen+DFlash needs a tiny in-venv patch
+# (scripts/patch_vllm_qwen3_dflash_dtype.py) for fc matmul dtype — run once before serve.
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,11 +30,15 @@ NUM_SPEC_TOKENS="${VLLM_NUM_SPECULATIVE_TOKENS:-8}"
 
 SPEC_CONFIG="$(printf '{"method": "dflash", "model": "z-lab/Qwen3.5-4B-DFlash", "num_speculative_tokens": %s}' "${NUM_SPEC_TOKENS}")"
 
+.venv-dflash/bin/python "${ROOT}/scripts/patch_vllm_qwen3_dflash_dtype.py"
+
 # Text-only: same as Qwen README / vLLM Qwen3.5 recipes (--language-model-only).
 # --enforce-eager avoids large CUDA graph + profiling memory that tripped OOM on 12GB after compile.
+# --dtype half: recommended for AWQ per vLLM help text.
 exec .venv-dflash/bin/vllm serve QuantTrio/Qwen3.5-4B-AWQ \
   --language-model-only \
   --enforce-eager \
+  --dtype half \
   --speculative-config "${SPEC_CONFIG}" \
   --attention-backend flash_attn \
   --max-num-batched-tokens "${MAX_NUM_BATCHED_TOKENS}" \

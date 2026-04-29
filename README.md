@@ -23,6 +23,7 @@ This repository expects those paths (see `scripts/run_dev.sh`, `scripts/run_vllm
 | `scripts/run_dev.sh` | Uvicorn for the app on **port 8080** |
 | `scripts/run_vllm_dflash.sh` | BF16 `Qwen/Qwen3.5-4B` + DFlash drafter on **port 8000** |
 | `scripts/run_vllm_dflash_awq.sh` | `QuantTrio/Qwen3.5-4B-AWQ` + same DFlash draft (tighter VRAM) |
+| `scripts/patch_vllm_qwen3_dflash_dtype.py` | Idempotent vLLM fix for AWQ+DFlash `fc` dtype (run by AWQ launcher) |
 | `scripts/test_translate.py` | OpenAI client smoke test against local `vLLM` |
 
 The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1`; keep **8080** (app) and **8000** (`vLLM`) distinct.
@@ -86,7 +87,7 @@ Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
 
 Both `run_vllm_dflash.sh` and `run_vllm_dflash_awq.sh` pass **`--language-model-only`** so Qwen3.5 runs in **text-only** mode (skip vision encoder), per Qwen README and [vLLM Qwen3.5 recipes](https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3.5.html).
 
-The AWQ launcher (`scripts/run_vllm_dflash_awq.sh`) uses conservative defaults for **~12GB** cards: **`--enforce-eager`**, **`max-model-len` 4096**, **`num_speculative_tokens` 8**, and **`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`**. Tune upward if you have VRAM headroom:
+The AWQ launcher (`scripts/run_vllm_dflash_awq.sh`) uses conservative defaults for **~12GB** cards: **`--enforce-eager`**, **`max-model-len` 4096**, **`num_speculative_tokens` 8**, **`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`**, and **always enables DFlash** (`--speculative-config`). On startup it runs **`scripts/patch_vllm_qwen3_dflash_dtype.py`** once (idempotent) to align `hidden_states` dtype with the draft `fc` layer on AWQ main models — a small fix for current vLLM nightlies where matmul could otherwise fail with `float != Half`. Tune upward if you have VRAM headroom:
 
 | Env (optional) | Meaning |
 |----------------|--------|
@@ -117,7 +118,7 @@ and/or log lines such as **`Uvicorn running`** / application startup complete on
 
 On one run, `EngineCore` **failed after** backbone + `eagle_head` `torch.compile` and warmup succeeded. The process then died during **KV cache initialization** / **`profile_cudagraph_memory`** with `torch.OutOfMemoryError` (e.g. needing ~1.16 GiB while only tens of MiB were free). The API process exited with `RuntimeError: Engine core initialization failed`, so **nothing listened on 8000**.
 
-**Mitigation in repo:** `run_vllm_dflash_awq.sh` now enables **`--enforce-eager`**, lowers **`max-model-len` / batched-token caps**, trims **speculative token count**, and sets **`expandable_segments`** by default. If OOM persists, reduce **`VLLM_MAX_MODEL_LEN`** further or **`VLLM_NUM_SPECULATIVE_TOKENS`**, or run without speculative decoding (different command / config).
+**Mitigation in repo:** `run_vllm_dflash_awq.sh` enables **`--enforce-eager`**, lowers **`max-model-len` / batched-token caps**, trims **speculative token count**, sets **`expandable_segments`** by default, and applies the **DFlash dtype patch** above. If OOM persists, reduce **`VLLM_MAX_MODEL_LEN`** further or **`VLLM_NUM_SPECULATIVE_TOKENS`**.
 
 ---
 
