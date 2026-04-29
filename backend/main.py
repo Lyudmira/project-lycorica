@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+"""
+Backend entry (plan Step 2): FastAPI serves ``frontend/index.html`` and exposes
+``/ws/session`` JSON events for ASR / translation / draft preview (fake stream).
+
+Later steps reuse the same socket and add WAV replay and LLM adapters.
+"""
 import asyncio
 import json
 import time
@@ -34,6 +40,9 @@ async def index():
 
 def now_ms() -> int:
     return int(time.time() * 1000)
+
+
+# --- Plan Step 2: thin backend, fake WS events only (no WAV / LLM).
 
 
 async def emit(ws: WebSocket, payload: dict, send_lock: asyncio.Lock) -> None:
@@ -132,6 +141,11 @@ async def fake_session(ws: WebSocket, send_lock: asyncio.Lock, session_id: str) 
         },
         send_lock,
     )
+
+
+
+
+# --- Later steps (replay clock, translator, FakeASR).
 
 
 async def replay_audio_clock(
