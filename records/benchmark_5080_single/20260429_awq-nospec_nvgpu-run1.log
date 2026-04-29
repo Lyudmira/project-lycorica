@@ -1,0 +1,20 @@
+---
+captured_from: RTX 5080 single-GPU session (2026-04-29 UTC)
+launcher: CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_awq_nospec.sh (no speculative / no DFlash draft)
+script: bash scripts/repro_issue_translate_bench.sh
+---
+
+--- benchmark (local OpenAI-compatible) ---
+wall_total_sec: 157.8217
+ttft_sec:       152.9324
+output_chars:   187
+tokens(prompt/completion/total): 173/102/275
+completion_tokens/s (end-to-end): 0.65
+completion_tokens/s (decode phase, after first streamed token delta): 20.86
+--- gpu (polling nvidia-smi) ---
+samples:        1558
+interval_sec:   0.1
+Note: utilization.gpu ~= SM kernels; utilization.memory ~= DRAM controller busy %.
+sm_pct    min/max/mean: 0.0 / 19.0 / 0.6
+dram_pct  min/max/mean: 0.0 / 15.0 / 0.6
+mem_MiB   min/max/mean: 13320 / 13324 / 13324

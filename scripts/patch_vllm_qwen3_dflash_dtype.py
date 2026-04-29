@@ -28,6 +28,13 @@ def main() -> int:
     marker = "hidden_states.to(dtype=wdtype)"
     if marker in text:
         return 0
+    # Newer vLLM nightlies ship this fix inside qwen3_dflash (see combine_hidden_states).
+    if "AWQ main model can yield FP32 aux hidden states" in text:
+        print(
+            "patch: upstream qwen3_dflash already aligns fc dtype; skipping",
+            file=sys.stderr,
+        )
+        return 0
 
     old = "        result = self.model.fc(hidden_states)\n"
     new = (
