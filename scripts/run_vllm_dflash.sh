@@ -5,6 +5,7 @@
 #   CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash.sh
 #
 # OpenAI-compatible: http://${VLLM_HOST:-0.0.0.0}:${VLLM_PORT:-8000}/v1
+# Lower VRAM: scripts/run_vllm_dflash_awq.sh (AWQ base + unchanged z-lab/Qwen3.5-4B-DFlash draft).
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

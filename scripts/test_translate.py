@@ -5,6 +5,10 @@ Step 6: smoke-test streamed translation against local vLLM OpenAI API.
 Run vLLM first, e.g.:
   CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash.sh
 
+AWQ main + same DFlash draft (often fits 12GB when BF16 does not):
+  CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
+  .venv-dflash/bin/python scripts/test_translate.py --model QuantTrio/Qwen3.5-4B-AWQ
+
 Then:
   .venv-dflash/bin/python scripts/test_translate.py
 """
@@ -24,7 +28,13 @@ def main() -> None:
         default="http://127.0.0.1:8000/v1",
         help="vLLM OpenAI-compatible endpoint",
     )
-    p.add_argument("--model", default="Qwen/Qwen3.5-4B")
+    p.add_argument(
+        "--model",
+        default="Qwen/Qwen3.5-4B",
+        help=(
+            "OpenAI model id = vLLM served name; use QuantTrio/Qwen3.5-4B-AWQ with run_vllm_dflash_awq.sh"
+        ),
+    )
     args = p.parse_args()
 
     client = OpenAI(base_url=args.base_url, api_key="EMPTY")
