@@ -11,6 +11,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${ROOT}" || exit 1
 
+# Match run_vllm_dflash.sh: workspace Hugging Face cache sibling to repo root.
+if [[ -z "${HF_HOME:-}" ]] && [[ -d "${ROOT}/../.hf_home" ]]; then
+  export HF_HOME="${ROOT}/../.hf_home"
+fi
+
+# AWQ+DFlash combine_hidden_states fp32/fp16 mismatch workaround (scripts/patch_vllm_dflash_awq_dtype.py).
+if [[ -x "${ROOT}/.venv-dflash/bin/python" ]]; then
+  "${ROOT}/.venv-dflash/bin/python" "${ROOT}/scripts/patch_vllm_dflash_awq_dtype.py" || true
+fi
+
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 HOST="${VLLM_HOST:-0.0.0.0}"
 PORT="${VLLM_PORT:-8000}"
