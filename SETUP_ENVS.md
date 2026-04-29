@@ -99,3 +99,17 @@ uv pip freeze --python .venv-dflash/bin/python \
 ```
 
 Commit **`MACHINE_SNAPSHOT.txt`** updates when driver / Python / CUDA channel changes.
+
+---
+
+## 6. Reproduce investigation commands (frozen shell wrappers)
+
+After **`CUDA_VISIBLE_DEVICES=… bash scripts/run_vllm_dflash_awq.sh`** (or **`run_vllm_awq_nospec.sh`**) exposes **`http://127.0.0.1:8000/v1`**:
+
+```bash
+bash scripts/diag_vllm.sh
+bash scripts/repro_issue_translate_bench.sh
+bash scripts/repro_issue_translate_bench.sh --json | tee "bench-$(date +%Y%m%d%H%M%S).json"
+```
+
+Smokes / HF prefetch: **`smoke_translate_awq.sh`**, **`prefetch_hf_weights.sh`** (see **`README.md`** table).

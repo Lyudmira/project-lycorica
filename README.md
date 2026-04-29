@@ -80,7 +80,12 @@ Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
 | `scripts/verify_step4_audio.py` | Step check for audio path |
 | `scripts/smoke_step2_ws.py` | WebSocket smoke |
 | `scripts/smoke_step5_replay_ws.py` | Replay + WS smoke |
-| `scripts/bench_translate_nvsmi.py` | Regression: wall-clock + `nvidia-smi` GPU util / DRAM controller % / VRAM MiB |
+| `scripts/repro_issue_translate_bench.sh` | Issue repro (**`bench_translate_nvsmi`** entrypoint) |
+| `scripts/diag_vllm.sh` | Diagnostics used during bring-up (see reproduction section below) |
+| `scripts/smoke_translate_awq.sh` | **`test_translate.py`** with **`QuantTrio/.../AWQ`** defaults |
+| `scripts/prefetch_hf_weights.sh` | HF **`snapshot_download`** for three repos |
+| `scripts/tail_vllm_log.sh` | Tail **`${VLLM_LOG:-/tmp/vllm_restart.log}`** |
+| `scripts/bench_translate_nvsmi.py` | Python regression (invoked via **`repro_issue_translate_bench.sh`**)
 
 ---
 
@@ -96,6 +101,20 @@ The AWQ launcher (`scripts/run_vllm_dflash_awq.sh`) uses conservative defaults f
 | `VLLM_MAX_NUM_BATCHED_TOKENS` | Default `4096`; match prefill chunking to `max-model-len` / workload. |
 | `VLLM_GPU_MEMORY_UTILIZATION` | Default `0.82`; vLLM fraction of total VRAM (leave margin on tight cards). |
 | `VLLM_NUM_SPECULATIVE_TOKENS` | Default `8`; lower reduces draft pressure, higher improves acceptance (more VRAM). |
+
+---
+
+## Reproducing issues (baseline shell wrappers)
+
+After **`SETUP_ENVS`** and a running **`vllm serve`** (e.g. `run_vllm_dflash_awq.sh`), use:
+
+| Goal | Command |
+|------|---------|
+| Regression benchmark (**wall**, **tok/s**, **`nvidia-smi`**) | **`bash scripts/repro_issue_translate_bench.sh`** — append **`--json \| tee bench.json`** to save; **`--dry-gpu`** skips GPU polling |
+| Diagnostics (**pgrep**, **ss**, **`curl /v1/models`**, **`nvidia-smi`**) | **`bash scripts/diag_vllm.sh`** (`VLLM_PORT` default **8000**) |
+| Translation smoke (**AWQ** served id) | **`bash scripts/smoke_translate_awq.sh`** |
+| HF **`snapshot_download`** for three repos | **`bash scripts/prefetch_hf_weights.sh`** |
+| Tail default log (**`/tmp/vllm_restart.log`**) | **`bash scripts/tail_vllm_log.sh`** — set **`VLLM_LOG`**, optional first arg **line count** |
 
 ---
 
