@@ -242,6 +242,7 @@ English:"""
             temperature=0.0,
             max_tokens=128,
             stream=True,
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
 
         async for event in stream:
