@@ -7,7 +7,7 @@ Plain-text snapshots from **`bench_translate_nvsmi.py`** / **`scripts/repro_issu
 To append new runs:
 
 ```bash
-bash scripts/repro_issue_translate_bench.sh --json | tee "records/benchmark/$(date -u +%Y%m%dT%H%MZ)-<tag>.log"
+bash scripts/repro_issue_translate_bench.sh --json | tee "records/benchmark_3080ti/$(date -u +%Y%m%dT%H%MZ)-<tag>.log"
 ```
 
 Add a YAML-style header (`---` block) naming **launcher**, **commit**, **`VLLM_*` overrides**, **`diag_vllm.sh` driver line**.

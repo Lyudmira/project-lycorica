@@ -109,9 +109,9 @@ After **`CUDA_VISIBLE_DEVICES=… bash scripts/run_vllm_dflash_awq.sh`** (or **`
 ```bash
 bash scripts/diag_vllm.sh
 bash scripts/repro_issue_translate_bench.sh
-bash scripts/repro_issue_translate_bench.sh --json | tee "records/benchmark/manual-$(date -u +%Y%m%dT%H%MZ).json"
+bash scripts/repro_issue_translate_bench.sh --json | tee "records/benchmark_3080ti/manual-$(date -u +%Y%m%dT%H%MZ).json"
 ```
 
-Commit significant JSON/text under **`records/benchmark/`** (not under gitignored **`logs/`**) — see **`records/benchmark/README.md`**.
+Commit significant JSON/text under **`records/benchmark_3080ti/`** (not under gitignored **`logs/`**) — see **`records/benchmark_3080ti/README.md`**.
 
 Smokes / HF prefetch: **`smoke_translate_awq.sh`**, **`prefetch_hf_weights.sh`** (see **`README.md`** table).

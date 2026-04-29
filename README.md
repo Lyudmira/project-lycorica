@@ -1,6 +1,6 @@
 # silent-terminal-demo (Project Lycorica test bench)
 
-Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`** (strict), **`MACHINE_SNAPSHOT.txt`**, **`requirements-app.lock.txt`**, **`requirements-dflash.lock.txt`**. Committed benchmark artefacts: **`records/benchmark/`**.
+Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`** (strict), **`MACHINE_SNAPSHOT.txt`**, **`requirements-app.lock.txt`**, **`requirements-dflash.lock.txt`**. Committed benchmark artefacts (3080 Ti baseline): **`records/benchmark_3080ti/`**.
 
 Thin **FastAPI** backend plus **static frontend** for validating a future real-time pipeline: **WebSocket fake stream** → optional **WAV replay** → **ASR adapter (currently `FakeASR`)** → **`vLLM` (Qwen + DFlash speculative decoding)** → **translation**. Real ASR is not wired yet; speculative draft text in the UI remains a placeholder on the full chain.
 
@@ -110,7 +110,7 @@ After **`SETUP_ENVS`** and a running **`vllm serve`** (e.g. `run_vllm_dflash_awq
 
 | Goal | Command |
 |------|---------|
-| Regression benchmark (**wall**, **tok/s**, **`nvidia-smi`**) | **`bash scripts/repro_issue_translate_bench.sh`** — save with **`tee records/benchmark/…`** (committed history under **`records/benchmark/`**); **`--json`** optional; **`--dry-gpu`** skips GPU polling |
+| Regression benchmark (**wall**, **tok/s**, **`nvidia-smi`**) | **`bash scripts/repro_issue_translate_bench.sh`** — save with **`tee records/benchmark_3080ti/…`** (committed history under **`records/benchmark_3080ti/`**); **`--json`** optional; **`--dry-gpu`** skips GPU polling |
 | Diagnostics (**pgrep**, **ss**, **`curl /v1/models`**, **`nvidia-smi`**) | **`bash scripts/diag_vllm.sh`** (`VLLM_PORT` default **8000**) |
 | Translation smoke (**AWQ** served id) | **`bash scripts/smoke_translate_awq.sh`** |
 | HF **`snapshot_download`** for three repos | **`bash scripts/prefetch_hf_weights.sh`** |
