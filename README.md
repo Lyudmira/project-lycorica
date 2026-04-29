@@ -85,7 +85,8 @@ Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
 | `scripts/smoke_translate_awq.sh` | **`test_translate.py`** with **`QuantTrio/.../AWQ`** defaults |
 | `scripts/prefetch_hf_weights.sh` | HF **`snapshot_download`** for three repos |
 | `scripts/tail_vllm_log.sh` | Tail **`${VLLM_LOG:-/tmp/vllm_restart.log}`** |
-| `scripts/bench_translate_nvsmi.py` | Python regression (invoked via **`repro_issue_translate_bench.sh`**)
+| `scripts/bench_translate_nvsmi.py` | Python regression (invoked via **`repro_issue_translate_bench.sh`**) |
+| `scripts/sweep_vllm_bench_params.py` | Restart **`vllm serve`** over a flag grid and CSV-compare **tok/s** (ensure port **8000** free) |
 
 ---
 
