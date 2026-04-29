@@ -15,6 +15,10 @@ Metrics:
     (memory controller busy %; correlates with DRAM bandwidth use on many drivers),
     memory.used MiB.
 
+By default one **warmup** completion (same prompt as the timed run) is drained first so the
+recorded sample is not the process's first real generation (JIT, kernels, caches). Use
+``--warmup-rounds 0`` for an explicit cold capture.
+
 Depends: ``openai``; ``nvidia-smi`` on PATH for sampling (skipped if unavailable).
 """
 
@@ -144,6 +148,33 @@ class GpuPoller:
         return out
 
 
+def _open_chat_stream(client: Any, *, model: str, prompt: str, max_tokens: int) -> Any:
+    try:
+        return client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.2,
+            max_tokens=max_tokens,
+            stream=True,
+            stream_options={"include_usage": True},
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        )
+    except TypeError:
+        return client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.2,
+            max_tokens=max_tokens,
+            stream=True,
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        )
+
+
+def _drain_chat_stream(stream: Any) -> None:
+    for _ev in stream:
+        pass
+
+
 def run_bench(
     *,
     base_url: str,
@@ -153,6 +184,7 @@ def run_bench(
     poll_interval_sec: float,
     max_tokens: int,
     dry_gpu: bool,
+    warmup_rounds: int,
 ) -> dict[str, Any]:
     from openai import OpenAI
 
@@ -162,6 +194,9 @@ def run_bench(
         "Output only the Chinese translation, no explanation or thinking.\n\n"
         + text
     )
+
+    for _ in range(max(0, warmup_rounds)):
+        _drain_chat_stream(_open_chat_stream(client, model=model, prompt=prompt, max_tokens=max_tokens))
 
     poller: GpuPoller | None = None
     if not dry_gpu:
@@ -174,25 +209,7 @@ def run_bench(
 
     usage_last: dict[str, int] | None = None
 
-    try:
-        stream = client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.2,
-            max_tokens=max_tokens,
-            stream=True,
-            stream_options={"include_usage": True},
-            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-        )
-    except TypeError:
-        stream = client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.2,
-            max_tokens=max_tokens,
-            stream=True,
-            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-        )
+    stream = _open_chat_stream(client, model=model, prompt=prompt, max_tokens=max_tokens)
 
     for ev in stream:
         u = getattr(ev, "usage", None)
@@ -260,6 +277,7 @@ def run_bench(
             "prompt_chars": len(prompt),
             "max_tokens": max_tokens,
             "thinking_disabled": True,
+            "warmup_rounds": warmup_rounds,
         },
     }
     return result
@@ -278,6 +296,12 @@ def main() -> None:
         help="nvidia-smi sampling cadence.",
     )
     p.add_argument("--max-tokens", type=int, default=1024)
+    p.add_argument(
+        "--warmup-rounds",
+        type=int,
+        default=1,
+        help="Drain this many streaming completions (same prompt) before the timed run; 0 = cold.",
+    )
     p.add_argument("--dry-gpu", action="store_true", help="Skip nvidia-smi polling.")
     p.add_argument("--json", action="store_true", help="Print JSON only.")
     args = p.parse_args()
@@ -294,6 +318,7 @@ def main() -> None:
             poll_interval_sec=interval,
             max_tokens=args.max_tokens,
             dry_gpu=args.dry_gpu,
+            warmup_rounds=args.warmup_rounds,
         )
     except Exception as ex:  # noqa: BLE001
         print(ex, file=sys.stderr)
@@ -304,6 +329,9 @@ def main() -> None:
         return
 
     print("--- benchmark (local OpenAI-compatible) ---")
+    wr = (report.get("benchmark") or {}).get("warmup_rounds")
+    if wr is not None:
+        print(f"warmup_rounds:  {wr}")
     print(f"wall_total_sec: {report['wall_total_sec']:.4f}")
     if report.get("ttft_sec") is not None:
         print(f"ttft_sec:       {report['ttft_sec']:.4f}")

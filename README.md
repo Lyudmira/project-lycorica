@@ -110,7 +110,7 @@ After **`SETUP_ENVS`** and a running **`vllm serve`** (e.g. `run_vllm_dflash_awq
 
 | Goal | Command |
 |------|---------|
-| Regression benchmark (**wall**, **tok/s**, **`nvidia-smi`**) | **`bash scripts/repro_issue_translate_bench.sh`** — save with **`tee records/benchmark_3080ti/…`** (committed history under **`records/benchmark_3080ti/`**); **`--json`** optional; **`--dry-gpu`** skips GPU polling |
+| Regression benchmark (**wall**, **tok/s**, **`nvidia-smi`**) | **`bash scripts/repro_issue_translate_bench.sh`** — by default **one warmup** stream (same prompt) precedes the timed run; **`--warmup-rounds 0`** for cold capture; save with **`tee records/benchmark_3080ti/…`**; **`--json`** optional; **`--dry-gpu`** skips GPU polling |
 | Diagnostics (**pgrep**, **ss**, **`curl /v1/models`**, **`nvidia-smi`**) | **`bash scripts/diag_vllm.sh`** (`VLLM_PORT` default **8000**) |
 | Translation smoke (**AWQ** served id) | **`bash scripts/smoke_translate_awq.sh`** |
 | HF **`snapshot_download`** for three repos | **`bash scripts/prefetch_hf_weights.sh`** |

@@ -106,6 +106,8 @@ Commit **`MACHINE_SNAPSHOT.txt`** updates when driver / Python / CUDA channel ch
 
 After **`CUDA_VISIBLE_DEVICES=… bash scripts/run_vllm_dflash_awq.sh`** (or **`run_vllm_awq_nospec.sh`**) exposes **`http://127.0.0.1:8000/v1`**:
 
+**`bench_translate_nvsmi.py`** (via **`repro_issue_translate_bench.sh`**) drains **one warmup** streaming completion (same prompt) before the timed run by default; use **`--warmup-rounds 0`** only when you intentionally want a cold sample.
+
 ```bash
 bash scripts/diag_vllm.sh
 bash scripts/repro_issue_translate_bench.sh

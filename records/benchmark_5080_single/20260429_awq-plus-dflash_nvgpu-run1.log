@@ -2,20 +2,21 @@
 captured_from: RTX 5080 single-GPU session (2026-04-29 UTC)
 launcher: CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
 script: bash scripts/repro_issue_translate_bench.sh
-git_note: speculative DFlash enabled; tokenizer usage via stream_options include_usage
+git_note: timed stream after default warmup_rounds=1 (same prompt); stream_options include_usage
 ---
 
 --- benchmark (local OpenAI-compatible) ---
-wall_total_sec: 26.5952
-ttft_sec:       21.9806
-output_chars:   204
-tokens(prompt/completion/total): 173/107/280
-completion_tokens/s (end-to-end): 4.02
-completion_tokens/s (decode phase, after first streamed token delta): 23.19
+warmup_rounds:  1
+wall_total_sec: 4.7486
+ttft_sec:       0.1606
+output_chars:   186
+tokens(prompt/completion/total): 173/103/276
+completion_tokens/s (end-to-end): 21.69
+completion_tokens/s (decode phase, after first streamed token delta): 22.45
 --- gpu (polling nvidia-smi) ---
-samples:        266
+samples:        48
 interval_sec:   0.1
 Note: utilization.gpu ~= SM kernels; utilization.memory ~= DRAM controller busy %.
-sm_pct    min/max/mean: 0.0 / 25.0 / 4.0
-dram_pct  min/max/mean: 0.0 / 20.0 / 3.1
-mem_MiB   min/max/mean: 13410 / 13416 / 13415
+sm_pct    min/max/mean: 20.0 / 26.0 / 23.0
+dram_pct  min/max/mean: 15.0 / 20.0 / 17.6
+mem_MiB   min/max/mean: 13416 / 13416 / 13416
