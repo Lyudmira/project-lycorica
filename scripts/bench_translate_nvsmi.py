@@ -172,16 +172,39 @@ def run_bench(
     first_tt: float | None = None
     acc = ""
 
-    stream = client.chat.completions.create(
-        model=model,
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.2,
-        max_tokens=max_tokens,
-        stream=True,
-        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-    )
+    usage_last: dict[str, int] | None = None
+
+    try:
+        stream = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.2,
+            max_tokens=max_tokens,
+            stream=True,
+            stream_options={"include_usage": True},
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        )
+    except TypeError:
+        stream = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.2,
+            max_tokens=max_tokens,
+            stream=True,
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        )
 
     for ev in stream:
+        u = getattr(ev, "usage", None)
+        if u is not None:
+            try:
+                usage_last = {
+                    "prompt_tokens": int(u.prompt_tokens),
+                    "completion_tokens": int(u.completion_tokens),
+                    "total_tokens": int(u.total_tokens),
+                }
+            except (AttributeError, TypeError, ValueError):
+                usage_last = None
         delta = ""
         try:
             ch = ev.choices[0].delta.content
@@ -195,6 +218,9 @@ def run_bench(
 
     t_wall1 = time.perf_counter()
 
+    wall = t_wall1 - t_wall0
+    ttft = (first_tt - t_wall0) if first_tt is not None else None
+
     if poller is not None:
         poller.stop()
 
@@ -207,10 +233,25 @@ def run_bench(
         gpu_block = poller.aggregate()
         gpu_block["skipped"] = False
 
-    return {
-        "wall_total_sec": t_wall1 - t_wall0,
-        "ttft_sec": (first_tt - t_wall0) if first_tt is not None else None,
+    ct = usage_last["completion_tokens"] if usage_last else None
+    pt = usage_last["prompt_tokens"] if usage_last else None
+    decode_wall = wall - ttft if ttft is not None else None
+    tokens_per_sec_e2e = (ct / wall) if (ct is not None and wall > 0) else None
+    tokens_per_sec_decode = (
+        (ct / decode_wall)
+        if (ct is not None and decode_wall is not None and decode_wall > 0)
+        else None
+    )
+
+    result: dict[str, Any] = {
+        "wall_total_sec": wall,
+        "ttft_sec": ttft,
         "output_chars": len(acc),
+        "prompt_tokens": pt,
+        "completion_tokens": ct,
+        "total_tokens": usage_last["total_tokens"] if usage_last else None,
+        "completion_tokens_per_sec_e2e": tokens_per_sec_e2e,
+        "completion_tokens_per_sec_decode_phase": tokens_per_sec_decode,
         "gpu_index": gpu_index,
         **gpu_block,
         "benchmark": {
@@ -221,6 +262,7 @@ def run_bench(
             "thinking_disabled": True,
         },
     }
+    return result
 
 
 def main() -> None:
@@ -266,6 +308,21 @@ def main() -> None:
     if report.get("ttft_sec") is not None:
         print(f"ttft_sec:       {report['ttft_sec']:.4f}")
     print(f"output_chars:   {report['output_chars']}")
+    if report.get("completion_tokens") is not None:
+        print(
+            f"tokens(prompt/completion/total): {report.get('prompt_tokens')}/"
+            f"{report.get('completion_tokens')}/{report.get('total_tokens')}"
+        )
+        e2e = report.get("completion_tokens_per_sec_e2e")
+        dec = report.get("completion_tokens_per_sec_decode_phase")
+        if e2e is not None:
+            print(f"completion_tokens/s (end-to-end): {e2e:.2f}")
+        if dec is not None:
+            print(
+                "completion_tokens/s (decode phase, after first streamed token delta): "
+                f"{dec:.2f}"
+            )
+
     gpu = report
     print("--- gpu (polling nvidia-smi) ---")
     if gpu.get("skipped"):
