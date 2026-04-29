@@ -1,0 +1,147 @@
+# silent-terminal-demo (Project Lycorica test bench)
+
+Thin **FastAPI** backend plus **static frontend** for validating a future real-time pipeline: **WebSocket fake stream** → optional **WAV replay** → **ASR adapter (currently `FakeASR`)** → **`vLLM` (Qwen + DFlash speculative decoding)** → **translation**. Real ASR is not wired yet; speculative draft text in the UI remains a placeholder on the full chain.
+
+Separate virtualenvs keep the app light and `vLLM`/CUDA heavy deps isolated:
+
+| Venv | Purpose |
+|------|---------|
+| `.venv-app` | FastAPI, Uvicorn, `openai`, static serving |
+| `.venv-dflash` | `vllm` nightly, PyTorch, CUDA — used only to run the inference server |
+
+This repository expects those paths (see `scripts/run_dev.sh`, `scripts/run_vllm_dflash*.sh`).
+
+---
+
+## Layout
+
+| Path | Role |
+|------|------|
+| `backend/main.py` | FastAPI: `/`, `/ws/session`, replay + translation paths |
+| `backend/fake_asr.py` | Placeholder ASR |
+| `frontend/index.html` | UI and WebSocket client |
+| `scripts/run_dev.sh` | Uvicorn for the app on **port 8080** |
+| `scripts/run_vllm_dflash.sh` | BF16 `Qwen/Qwen3.5-4B` + DFlash drafter on **port 8000** |
+| `scripts/run_vllm_dflash_awq.sh` | `QuantTrio/Qwen3.5-4B-AWQ` + same DFlash draft (tighter VRAM) |
+| `scripts/test_translate.py` | OpenAI client smoke test against local `vLLM` |
+
+The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1`; keep **8080** (app) and **8000** (`vLLM`) distinct.
+
+---
+
+## Quick start (conceptual)
+
+Install dependencies into the two venvs (no `requirements.txt` is checked in; match what the scripts import):
+
+- **App**: e.g. `fastapi`, `uvicorn[standard]`, `openai`.
+- **Inference**: `vllm` matching your CUDA/Torch stack (this tree was developed with a `vllm` nightly and FlashAttention).
+
+Then:
+
+```bash
+# Terminal A — API + static UI
+bash scripts/run_dev.sh
+# → http://0.0.0.0:8080
+
+# Terminal B — vLLM OpenAI-compatible API (GPU)
+CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
+# → http://0.0.0.0:8000/v1  (override with VLLM_HOST / VLLM_PORT)
+```
+
+Smoke translation (with `vLLM` already up):
+
+```bash
+.venv-dflash/bin/python scripts/test_translate.py --model QuantTrio/Qwen3.5-4B-AWQ
+```
+
+Default `test_translate.py` model id is `Qwen/Qwen3.5-4B` — use `--model` when you use the AWQ launcher.
+
+---
+
+## Hugging Face weights
+
+Models are loaded by id from the Hub (and cache). For offline or rate limits, you can prefetch with the Hub API, e.g.:
+
+```bash
+python -c "from huggingface_hub import snapshot_download as s; s('Qwen/Qwen3.5-4B'); s('z-lab/Qwen3.5-4B-DFlash'); s('QuantTrio/Qwen3.5-4B-AWQ')"
+```
+
+Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
+
+---
+
+## Other scripts
+
+| Script | Use |
+|--------|-----|
+| `scripts/check_audio.py` | Validate generated / sample audio |
+| `scripts/gen_placeholder_audio.sh` | Build placeholder WAV (optional `DURATION_SECONDS`, default long run) |
+| `scripts/verify_step4_audio.py` | Step check for audio path |
+| `scripts/smoke_step2_ws.py` | WebSocket smoke |
+| `scripts/smoke_step5_replay_ws.py` | Replay + WS smoke |
+
+---
+
+## vLLM launcher flags (current)
+
+Both `run_vllm_dflash.sh` and `run_vllm_dflash_awq.sh` pass **`--language-model-only`** so Qwen3.5 runs in **text-only** mode (skip vision encoder), per Qwen README and [vLLM Qwen3.5 recipes](https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3.5.html).
+
+The AWQ launcher also sets `max-model-len`, `max-num-batched-tokens`, and `gpu-memory-utilization` — tune these if you hit OOM (see below).
+
+---
+
+## Operations: how to know `vLLM` is really up
+
+VRAM usage alone is **not** sufficient: loading, `torch.compile`, CUDA graph capture, and warmup can hold several GiB **before** HTTP is ready.
+
+Prefer:
+
+```bash
+curl -sS http://127.0.0.1:8000/v1/models
+```
+
+and/or log lines such as **`Uvicorn running`** / application startup complete on the process `stdout`/`stderr`.
+
+**Log quirk:** You may see `Port 8000 is already in use, trying port 8001` from the **engine** process — that line refers to **internal distributed / NCCL binding** (e.g. `tcp://...:8001`), **not** the OpenAI HTTP port. The HTTP server is still `--port` you passed to `vllm serve` (default **8000** for the API).
+
+---
+
+## Failure mode we hit: CUDA OOM after compile (12 GiB class GPU)
+
+On one run, `EngineCore` **failed after** backbone + `eagle_head` `torch.compile` and warmup succeeded. The process then died during **KV cache initialization** / **`profile_cudagraph_memory`** with `torch.OutOfMemoryError` (e.g. needing ~1.16 GiB while only tens of MiB were free). The API process exited with `RuntimeError: Engine core initialization failed`, so **nothing listened on 8000**.
+
+If you see the same, reduce pressure, for example:
+
+- Lower **`--max-model-len`** or **`--gpu-memory-utilization`**
+- Lower **`num_speculative_tokens`** in `--speculative-config`
+- Consider **`--enforce-eager`** (trades speed for less graph-related memory pressure)
+- Optionally `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` to mitigate fragmentation (see PyTorch CUDA memory docs)
+
+---
+
+## Commands used during bring-up and debugging (reference)
+
+These are the shell-level checks that were used to confirm process state, ports, and GPU memory. Paths and PIDs are examples; adjust to your machine.
+
+```bash
+# Process list (vLLM parent + engine)
+pgrep -af 'vllm serve|VLLM::Engine'
+
+# TCP listeners (API should show LISTEN on chosen port, e.g. 8000)
+ss -tlnp | grep ':8000'
+
+# OpenAI-compatible health
+curl -sS http://127.0.0.1:8000/v1/models
+
+# GPU memory snapshot
+nvidia-smi --query-gpu=memory.used,memory.total --format=csv
+
+# If you redirect server logs to a file (example)
+tail -40 /tmp/vllm_restart.log
+```
+
+---
+
+## License / upstream
+
+Model licenses and terms follow **Hugging Face** model cards for `Qwen`, `z-lab/Qwen3.5-4B-DFlash`, `QuantTrio/Qwen3.5-4B-AWQ`, and **vLLM**’s own license.
