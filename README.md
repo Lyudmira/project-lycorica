@@ -80,6 +80,7 @@ Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
 | `scripts/verify_step4_audio.py` | Step check for audio path |
 | `scripts/smoke_step2_ws.py` | WebSocket smoke |
 | `scripts/smoke_step5_replay_ws.py` | Replay + WS smoke |
+| `scripts/bench_translate_nvsmi.py` | Regression: wall-clock + `nvidia-smi` GPU util / DRAM controller % / VRAM MiB |
 
 ---
 
