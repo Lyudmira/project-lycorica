@@ -218,53 +218,67 @@ English:"""
     first: int | None = None
     acc = ""
 
-    stream = await llm_client.chat.completions.create(
-        model="Qwen/Qwen3.5-4B",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.0,
-        max_tokens=128,
-        stream=True,
-    )
+    try:
+        stream = await llm_client.chat.completions.create(
+            model="Qwen/Qwen3.5-4B",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.0,
+            max_tokens=128,
+            stream=True,
+        )
 
-    async for event in stream:
-        delta = event.choices[0].delta.content or ""
-        if not delta:
-            continue
-        if first is None:
-            first = now_ms()
+        async for event in stream:
+            delta = event.choices[0].delta.content or ""
+            if not delta:
+                continue
+            if first is None:
+                first = now_ms()
+                await emit(
+                    ws,
+                    {
+                        "type": "metric",
+                        "name": "translation_first_token_ms",
+                        "session_id": session_id,
+                        "value": first - started,
+                    },
+                    send_lock,
+                )
+            acc += delta
             await emit(
                 ws,
                 {
-                    "type": "metric",
-                    "name": "translation_first_token_ms",
+                    "type": "translation_partial",
                     "session_id": session_id,
-                    "value": first - started,
+                    "utterance_id": utterance_id,
+                    "text": acc,
+                    "stable": False,
                 },
                 send_lock,
             )
-        acc += delta
+
         await emit(
             ws,
             {
-                "type": "translation_partial",
+                "type": "translation_final",
                 "session_id": session_id,
                 "utterance_id": utterance_id,
                 "text": acc,
-                "stable": False,
             },
             send_lock,
         )
-
-    await emit(
-        ws,
-        {
-            "type": "translation_final",
-            "session_id": session_id,
-            "utterance_id": utterance_id,
-            "text": acc,
-        },
-        send_lock,
-    )
+    except Exception as exc:  # noqa: BLE001 — surface any LLM/transport failure in debug UI
+        await emit(
+            ws,
+            {
+                "type": "error",
+                "session_id": session_id,
+                "message": (
+                    "translation failed (is vLLM up on :8000?): "
+                    f"{type(exc).__name__}: {exc}"
+                ),
+            },
+            send_lock,
+        )
 
 
 def _schedule_translate(
