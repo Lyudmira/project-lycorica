@@ -74,7 +74,7 @@
       <button id="translate" type="button">Test DFlash translation</button>
       <button id="replay_asr" type="button">Start replay + ASR (fake)</button>
     </div>
-    <p class="hint">WebSocket on first click. Placeholder WAVs (Step 4): <code>bash scripts/gen_placeholder_audio.sh</code> (default 40s; <code>DURATION_SECONDS=5</code> for quick tests). Validate: <code>python scripts/verify_step4_audio.py data/audio/*.wav</code>. Replay smoke: <code>python scripts/smoke_step5_replay_ws.py</code> (starts its own 2s WAV).</p>
+    <p class="hint">WebSocket on first click. Placeholder WAVs (Step 4): <code>bash scripts/gen_placeholder_audio.sh</code> (default 40s; <code>DURATION_SECONDS=5</code> for quick tests). Validate: <code>python scripts/verify_step4_audio.py data/audio/*.wav</code>. Replay smoke: <code>python scripts/smoke_step5_replay_ws.py</code> (starts its own 2s WAV). Translation (Step 6): <code>bash scripts/run_vllm_dflash.sh</code>; then <code>.venv-dflash/bin/python scripts/test_translate.py</code>.</p>
 
     <div class="panel">
       <div class="label">ASR</div>

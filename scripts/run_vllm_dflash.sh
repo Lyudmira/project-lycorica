@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Qwen3.5-4B + z-lab DFlash drafter (vLLM). Keep app/backend on port 8080 separate.
+#
+# Usage (e.g. in tmux):
+#   CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash.sh
+#
+# OpenAI-compatible: http://${VLLM_HOST:-0.0.0.0}:${VLLM_PORT:-8000}/v1
+
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}" || exit 1
+
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
+HOST="${VLLM_HOST:-0.0.0.0}"
+PORT="${VLLM_PORT:-8000}"
+
+exec .venv-dflash/bin/vllm serve Qwen/Qwen3.5-4B \
+  --speculative-config '{"method": "dflash", "model": "z-lab/Qwen3.5-4B-DFlash", "num_speculative_tokens": 15}' \
+  --attention-backend flash_attn \
+  --max-num-batched-tokens 32768 \
+  --host "${HOST}" \
+  --port "${PORT}"
