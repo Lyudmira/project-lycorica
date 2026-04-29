@@ -6,6 +6,10 @@
 #
 # OpenAI base: http://${VLLM_HOST:-0.0.0.0}:${VLLM_PORT:-8000}/v1
 # Use served name in clients: QuantTrio/Qwen3.5-4B-AWQ (see test_translate.py --model).
+#
+# Defaults target ~12GB GPUs (e.g. RTX 3080 Ti): OOM after torch.compile was fixed by
+# --enforce-eager (skip CUDA graph capture), lower max-model-len / batched tokens, and
+# fewer speculative tokens. Override with env vars below if you have headroom.
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,15 +19,26 @@ export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 HOST="${VLLM_HOST:-0.0.0.0}"
 PORT="${VLLM_PORT:-8000}"
 
+# Reduce allocator fragmentation during KV / profiling (safe default; override if needed).
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+
+MAX_MODEL_LEN="${VLLM_MAX_MODEL_LEN:-4096}"
+MAX_NUM_BATCHED_TOKENS="${VLLM_MAX_NUM_BATCHED_TOKENS:-4096}"
+GPU_MEM_UTIL="${VLLM_GPU_MEMORY_UTILIZATION:-0.82}"
+NUM_SPEC_TOKENS="${VLLM_NUM_SPECULATIVE_TOKENS:-8}"
+
+SPEC_CONFIG="$(printf '{"method": "dflash", "model": "z-lab/Qwen3.5-4B-DFlash", "num_speculative_tokens": %s}' "${NUM_SPEC_TOKENS}")"
+
 # Text-only: same as Qwen README / vLLM Qwen3.5 recipes (--language-model-only).
-# Tuned for ~12GB cards; raise max-model-len if you have headroom.
+# --enforce-eager avoids large CUDA graph + profiling memory that tripped OOM on 12GB after compile.
 exec .venv-dflash/bin/vllm serve QuantTrio/Qwen3.5-4B-AWQ \
   --language-model-only \
-  --speculative-config '{"method": "dflash", "model": "z-lab/Qwen3.5-4B-DFlash", "num_speculative_tokens": 15}' \
+  --enforce-eager \
+  --speculative-config "${SPEC_CONFIG}" \
   --attention-backend flash_attn \
-  --max-num-batched-tokens 8192 \
-  --max-model-len 8192 \
-  --gpu-memory-utilization 0.88 \
+  --max-num-batched-tokens "${MAX_NUM_BATCHED_TOKENS}" \
+  --max-model-len "${MAX_MODEL_LEN}" \
+  --gpu-memory-utilization "${GPU_MEM_UTIL}" \
   --trust-remote-code \
   --host "${HOST}" \
   --port "${PORT}"

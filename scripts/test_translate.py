@@ -7,6 +7,7 @@ Run vLLM first, e.g.:
 
 AWQ main + same DFlash draft (often fits 12GB when BF16 does not):
   CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
+  # Optional: VLLM_MAX_MODEL_LEN=8192 VLLM_NUM_SPECULATIVE_TOKENS=15 ... if VRAM allows
   .venv-dflash/bin/python scripts/test_translate.py --model QuantTrio/Qwen3.5-4B-AWQ
 
 Then:

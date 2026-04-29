@@ -86,7 +86,14 @@ Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
 
 Both `run_vllm_dflash.sh` and `run_vllm_dflash_awq.sh` pass **`--language-model-only`** so Qwen3.5 runs in **text-only** mode (skip vision encoder), per Qwen README and [vLLM Qwen3.5 recipes](https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3.5.html).
 
-The AWQ launcher also sets `max-model-len`, `max-num-batched-tokens`, and `gpu-memory-utilization` — tune these if you hit OOM (see below).
+The AWQ launcher (`scripts/run_vllm_dflash_awq.sh`) uses conservative defaults for **~12GB** cards: **`--enforce-eager`**, **`max-model-len` 4096**, **`num_speculative_tokens` 8**, and **`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`**. Tune upward if you have VRAM headroom:
+
+| Env (optional) | Meaning |
+|----------------|--------|
+| `VLLM_MAX_MODEL_LEN` | Default `4096`; raise toward `8192` on larger GPUs. |
+| `VLLM_MAX_NUM_BATCHED_TOKENS` | Default `4096`; match prefill chunking to `max-model-len` / workload. |
+| `VLLM_GPU_MEMORY_UTILIZATION` | Default `0.82`; vLLM fraction of total VRAM (leave margin on tight cards). |
+| `VLLM_NUM_SPECULATIVE_TOKENS` | Default `8`; lower reduces draft pressure, higher improves acceptance (more VRAM). |
 
 ---
 
@@ -110,12 +117,7 @@ and/or log lines such as **`Uvicorn running`** / application startup complete on
 
 On one run, `EngineCore` **failed after** backbone + `eagle_head` `torch.compile` and warmup succeeded. The process then died during **KV cache initialization** / **`profile_cudagraph_memory`** with `torch.OutOfMemoryError` (e.g. needing ~1.16 GiB while only tens of MiB were free). The API process exited with `RuntimeError: Engine core initialization failed`, so **nothing listened on 8000**.
 
-If you see the same, reduce pressure, for example:
-
-- Lower **`--max-model-len`** or **`--gpu-memory-utilization`**
-- Lower **`num_speculative_tokens`** in `--speculative-config`
-- Consider **`--enforce-eager`** (trades speed for less graph-related memory pressure)
-- Optionally `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` to mitigate fragmentation (see PyTorch CUDA memory docs)
+**Mitigation in repo:** `run_vllm_dflash_awq.sh` now enables **`--enforce-eager`**, lowers **`max-model-len` / batched-token caps**, trims **speculative token count**, and sets **`expandable_segments`** by default. If OOM persists, reduce **`VLLM_MAX_MODEL_LEN`** further or **`VLLM_NUM_SPECULATIVE_TOKENS`**, or run without speculative decoding (different command / config).
 
 ---
 
