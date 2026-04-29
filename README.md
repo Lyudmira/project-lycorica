@@ -23,6 +23,7 @@ This repository expects those paths (see `scripts/run_dev.sh`, `scripts/run_vllm
 | `scripts/run_dev.sh` | Uvicorn for the app on **port 8080** |
 | `scripts/run_vllm_dflash.sh` | BF16 `Qwen/Qwen3.5-4B` + DFlash drafter on **port 8000** |
 | `scripts/run_vllm_dflash_awq.sh` | `QuantTrio/Qwen3.5-4B-AWQ` + same DFlash draft (tighter VRAM) |
+| `scripts/run_vllm_awq_nospec.sh` | Same AWQ **without** speculative decoding (A/B vs DFlash, less VRAM) |
 | `scripts/patch_vllm_qwen3_dflash_dtype.py` | Idempotent vLLM fix for AWQ+DFlash `fc` dtype (run by AWQ launcher) |
 | `scripts/test_translate.py` | OpenAI client smoke test against local `vLLM` |
 
