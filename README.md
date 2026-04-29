@@ -1,6 +1,6 @@
 # silent-terminal-demo (Project Lycorica test bench)
 
-Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`**, **`requirements-app.txt`** (and **`requirements-dflash.in`** for inference).
+Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`** (strict), **`MACHINE_SNAPSHOT.txt`**, **`requirements-app.lock.txt`**, **`requirements-dflash.lock.txt`**.
 
 Thin **FastAPI** backend plus **static frontend** for validating a future real-time pipeline: **WebSocket fake stream** → optional **WAV replay** → **ASR adapter (currently `FakeASR`)** → **`vLLM` (Qwen + DFlash speculative decoding)** → **translation**. Real ASR is not wired yet; speculative draft text in the UI remains a placeholder on the full chain.
 
@@ -35,10 +35,7 @@ The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1`; keep **8080** 
 
 ## Quick start (conceptual)
 
-Install dependencies into the two venvs (no `requirements.txt` is checked in; match what the scripts import):
-
-- **App**: e.g. `fastapi`, `uvicorn[standard]`, `openai`.
-- **Inference**: `vllm` matching your CUDA/Torch stack (this tree was developed with a `vllm` nightly and FlashAttention).
+Create both venvs and **`uv pip sync`** the **checked-in lockfiles** — see **`SETUP_ENVS.md`** (app only needs PyPI; **dflash requires** **`https://download.pytorch.org/whl/cu130`** plus `pypi`). Baseline **`MACHINE_SNAPSHOT.txt`** records driver/Python.
 
 Then:
 

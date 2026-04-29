@@ -1,0 +1,29 @@
+# Snapshot of the machine used to freeze dependencies (baseline for bug repro)
+
+Collected 2026-04-29. **If your goal is to reproduce inference bugs**, match this stack as closely as hardware allows.
+
+| Field | Value |
+|-------|--------|
+| OS kernel | Linux 6.8.0-110-generic |
+| NVIDIA driver | 590.48.01 (`nvidia-smi`) |
+| Driver-reported CUDA | 13.1 |
+| Python (both venvs) | **3.11.15** |
+| uv CLI | **0.11.1** |
+
+## vLLM build identity
+
+Frozen line (`requirements-dflash.lock.txt`):
+
+  vllm==0.20.1rc1.dev71+g4a42aba38
+
+This is **not** a conventional PyPI release; it exists because the baseline machine installed from a nightly / VCS build. Install the **same artefact commit** elsewhere if mirrors cannot serve that exact string (see SETUP_ENVS.md).
+
+## PyTorch CUDA flavour
+
+The lock pins:
+
+  torch==2.11.0+cu130
+  torchvision==0.26.0+cu130
+  torchaudio==2.11.0+cu130
+
+Reproduction commands **must** pass the **`cu130`** extra index for those wheels (`SETUP_ENVS.md`).

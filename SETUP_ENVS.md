@@ -1,43 +1,33 @@
-# Reproduce the two Python environments (.venv-app vs .venv-dflash)
+# Reproduce baseline environments (**required** lockfiles — no substitutions)
 
-Two virtualenvs are intentional: **`uvicorn`/FastAPI** stay slim; **`vLLM` + Torch + CUDA** stay isolated under `.venv-dflash`. Paths assumed by scripts:
+Baseline machine snapshot: **`MACHINE_SNAPSHOT.txt`**.
 
-| Venv           | Scripts using it                                                           |
-|----------------|---------------------------------------------------------------------------|
-| `.venv-app`    | `run_dev.sh` — backend on port **8080**                                   |
-| `.venv-dflash` | `run_vllm_dflash.sh`, `run_vllm_dflash_awq.sh`, `run_vllm_awq_nospec.sh`, benchmarks |
+This project uses **two** virtualenv paths expected by launcher scripts:
 
-**Prerequisite on all machines**: Python **≥3.11** (match what `vLLM` wheels expect), a **recent NVIDIA driver**, and CUDA capability appropriate for installing **Torch** binaries for inference. Exact CUDA wheel lines change often—always follow **[PyTorch get-started](https://pytorch.org/get-started/locally/)** for *your* driver.
+| Path | Purpose |
+|------|---------|
+| `.venv-app` | FastAPI / `run_dev.sh` (port **8080**) |
+| `.venv-dflash` | **`vllm serve`**, smoke tests, benchmarks (port **8000**) |
 
----
+**Authoritative installs** live in **`requirements-app.lock.txt`** and **`requirements-dflash.lock.txt`**. Those files are produced with **`uv pip freeze`** tied to **`Python 3.11.15`** on Linux with **CUDA 13.x / driver 590.y** tier (see **`MACHINE_SNAPSHOT.txt`**). Do **not** hand-edit pinned lines unless upgrading intentionally.
 
-## 1. Repo root and isolation
-
-From the repo root (where `backend/` lives):
-
-```bash
-cd silent-terminal-demo   # or your clone path
-```
-
-Use absolute paths below if helpful.
+Install **`uv`** at the pinned minor if you can: **`uv 0.11.1`** (see `uv --version`). Newer minors usually work but are outside the reproduced matrix.
 
 ---
 
-## 2. App environment (`.venv-app`)
+## 1. App environment (`.venv-app`)
 
-Used for **`bash scripts/run_dev.sh`** (FastAPI).
+From repository root:
 
 ```bash
-python3.11 -m venv .venv-app
-./.venv-app/bin/python -m ensurepip --upgrade  # if pip missing
-
-./.venv-app/bin/python -m pip install -U pip setuptools wheel
-./.venv-app/bin/python -m pip install -r requirements-app.txt
+UV_PYTHON=python3.11 uv venv --python 3.11 .venv-app
+UV_EXTRA_INDEX="" \
+  uv pip sync requirements-app.lock.txt --python .venv-app/bin/python
 ```
 
-**Optional smoke deps** (websocket scripts): included in `requirements-app.txt`; install before `smoke_step2_ws.py` / `smoke_step5_replay_ws.py`.
+If `UV_EXTRA_INDEX` is empty, PyPI suffices for **`requirements-app.lock.txt`** (no `torch`/`+cu` wheels there).
 
-Smoke run example:
+Smoke:
 
 ```bash
 ./.venv-app/bin/python -m uvicorn backend.main:app --host 0.0.0.0 --port 8080
@@ -45,84 +35,67 @@ Smoke run example:
 
 ---
 
-## 3. Inference / vLLM environment (`.venv-dflash`)
+## 2. Inference / vLLM environment (`.venv-dflash`)
 
-Used for **`vllm serve`**, **`test_translate.py`**, **`bench_translate_nvsmi.py`**.
-
-### 3.1 Torch (CUDA build)
-
-Pick **one** install line from PyTorch docs for Linux + CUDA. Example pattern (do **not** copy verbatim without checking the site):
+**You must supply the PyTorch `cu130` wheel index**, otherwise lines like **`torch==2.11.0+cu130`** do not resolve:
 
 ```bash
-python3.11 -m venv .venv-dflash
-./.venv-dflash/bin/python -m ensurepip --upgrade
+UV_PYTHON=python3.11 uv venv --python 3.11 .venv-dflash
 
-./.venv-dflash/bin/python -m pip install -U pip setuptools wheel
-# Then install PyTorch CUDA build from pytorch.org selector, e.g.
-# pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130
-```
-
-Substitute **`cuXXX`** after verifying compatibility with **[vLLM](https://docs.vllm.ai/)** docs for your `vLLM` version.
-
-### 3.2 vLLM / FlashAttention / OpenAI client
-
-Versions in this repo were exercised with **`vLLM` 0.20.x nightlies**; pin explicitly if you want bit-for-bit reproduce:
-
-```bash
-./.venv-dflash/bin/python -m pip install vllm==<pin> \
+uv pip sync requirements-dflash.lock.txt \
+  --python .venv-dflash/bin/python \
+  --extra-index-url https://download.pytorch.org/whl/cu130 \
   --extra-index-url https://pypi.org/simple
 ```
 
-If launch scripts use **`--attention-backend flash_attn`**, ensure **FlashAttention 2** is available for your Torch/CUDA pairing (often `pip install flash-attn`; build requirements are strict—see upstream FlashAttention README).
+If resolution still fails, **copy the baseline machine**: install Torch stack first from **`https://download.pytorch.org/whl/cu130`** for **Python 3.11**, then rerun **`sync`** with the strict lock unchanged.
 
-**OpenAI-compatible client** used by benchmarks and optional app-side calls:
+Then **apply** the drafted dtype shim before serving AWQ+DFlash (**idempotent**, safe repeats):
 
 ```bash
-./.venv-dflash/bin/python -m pip install openai
+./.venv-dflash/bin/python scripts/patch_vllm_qwen3_dflash_dtype.py
 ```
 
-Alternatively install from **`requirements-dflash.in`** comments + lockfile if you introduce one locally.
+Serve (example AWQ+DFlash):
 
-### 3.4 AWQ + DFlash dtype patch
+```bash
+CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
+```
 
-`run_vllm_dflash_awq.sh` runs **`scripts/patch_vllm_qwen3_dflash_dtype.py`** before `serve` once per environment; **idempotent** (safe repeat). Re-run after reinstalling/upgrading **`vLLM`** in `.venv-dflash`.
+---
 
-### 3.5 Hugging Face models
+## 3. Hugging Face cache auth
 
-Caches default to **`~/.cache/huggingface`**. Optionally:
+Heavy downloads rely on **`huggingface_hub`**. Optionally:
 
 ```bash
 export HF_TOKEN=...
 ```
 
-Prefetch (optional):
-
-```bash
-python -c "from huggingface_hub import snapshot_download as s;\
-  s('QuantTrio/Qwen3.5-4B-AWQ');\
-  s('z-lab/Qwen3.5-4B-DFlash')"
-```
+Caches default to **`~/.cache/huggingface`**.
 
 ---
 
-## 4. Quick verification
+## 4. When “same lock” refuses to install
 
-```bash
-# Inference API (requires GPU + .venv-dflash serve already running elsewhere)
-CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_awq_nospec.sh   # simpler path
-curl -sS http://127.0.0.1:8000/v1/models
+1. **`vllm==0.20.1rc1.dev71+g4a42aba38`**: reinstall from matching **upstream commit** / nightly index your baseline used (`MACHINE_SNAPSHOT.txt`), **then run** `patch_vllm_qwen3_dflash_dtype.py`.
+2. **Driver too old**: **590.x / CUDA runtime 13.1 tier** baseline; older drivers may refuse `+cu130` wheels entirely.
+3. **Python≠3.11**: out of baseline — recreate with **exact** `python3.11` / **`uv`** environments.
 
-# App UI
-bash scripts/run_dev.sh
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
-```
-
-Benchmark (see `scripts/bench_translate_nvsmi.py`):
-
-```bash
-./.venv-dflash/bin/python scripts/bench_translate_nvsmi.py
-```
+Never “upgrade” Torch or vLLM ad hoc while asserting environment parity unless you regenerate **both lockfiles from the canonical machine**.
 
 ---
 
-Pinning discipline: **`requirements-app.txt`** is checked in as the minimum app deps. **`requirements-dflash`** is deliberately **not fully pinned here**—Torch CUDA index and `vLLM` nightly wheels are machine-dependent; document your chosen **`pip freeze`** in a personal lockfile or internal wiki if CI needs byte reproducibility.
+## 5. Regenerating lockfiles (maintainers after intentional upgrades)
+
+Exactly from checked tree:
+
+```bash
+uv pip freeze --python .venv-app/bin/python \
+  | grep -v '^Using Python' > requirements-app.lock.txt
+
+uv pip freeze --python .venv-dflash/bin/python \
+  | grep -v '^Using Python' > requirements-dflash.lock.txt
+```
+
+Commit **`MACHINE_SNAPSHOT.txt`** updates when driver / Python / CUDA channel changes.
