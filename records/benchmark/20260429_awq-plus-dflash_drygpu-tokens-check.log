@@ -1,0 +1,15 @@
+---
+captured_from: baseline debugging session (2026-04-29 UTC); token/tok-per-s sanity check without nvidia polling thread contention
+launcher: vLLM with DFlash+served model (same stack as AWQ+DFlash session)
+script: bash scripts/repro_issue_translate_bench.sh --dry-gpu
+---
+
+--- benchmark (local OpenAI-compatible) ---
+wall_total_sec: 5.5574
+ttft_sec:       0.4312
+output_chars:   186
+tokens(prompt/completion/total): 173/100/273
+completion_tokens/s (end-to-end): 17.99
+completion_tokens/s (decode phase, after first streamed token delta): 19.51
+--- gpu (polling nvidia-smi) ---
+skipped: --dry-gpu

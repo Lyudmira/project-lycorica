@@ -1,0 +1,21 @@
+---
+captured_from: baseline debugging session (2026-04-29 UTC)
+launcher: CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
+script: bash scripts/repro_issue_translate_bench.sh
+git_note: speculative DFlash enabled; tokenizer usage via stream_options include_usage
+---
+
+--- benchmark (local OpenAI-compatible) ---
+wall_total_sec: 6.4834
+ttft_sec:       0.4989
+output_chars:   191
+tokens(prompt/completion/total): 173/101/274
+completion_tokens/s (end-to-end): 17.60
+completion_tokens/s (decode phase, after first streamed token delta): 19.04
+--- gpu (polling nvidia-smi) ---
+samples:        65
+interval_sec:   0.1
+Note: utilization.gpu ~= SM kernels; utilization.memory ~= DRAM controller busy %
+sm_pct    min/max/mean: 0.0 / 32.0 / 21.2
+dram_pct  min/max/mean: 0.0 / 19.0 / 13.7
+mem_MiB   min/max/mean: 10242 / 10242 / 10242

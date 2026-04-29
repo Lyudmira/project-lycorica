@@ -1,0 +1,20 @@
+---
+captured_from: baseline debugging session (2026-04-29 UTC)
+launcher: CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_awq_nospec.sh (no speculative / no DFlash draft)
+script: bash scripts/repro_issue_translate_bench.sh
+---
+
+--- benchmark (local OpenAI-compatible) ---
+wall_total_sec: 6.2171
+ttft_sec:       0.6227
+output_chars:   188
+tokens(prompt/completion/total): 173/102/275
+completion_tokens/s (end-to-end): 16.41
+completion_tokens/s (decode phase, after first streamed token delta): 18.23
+--- gpu (polling nvidia-smi) ---
+samples:        63
+interval_sec:   0.1
+Note: utilization.gpu ~= SM kernels; utilization.memory ~= DRAM controller busy %
+sm_pct    min/max/mean: 0.0 / 34.0 / 18.3
+dram_pct  min/max/mean: 0.0 / 15.0 / 12.3
+mem_MiB   min/max/mean: 10074 / 10076 / 10076
