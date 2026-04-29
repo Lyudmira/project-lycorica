@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Generate 16 kHz mono PCM WAV placeholders for replay tests (Step 4 / MVP).
-# Outputs are gitignored; run once per machine: bash scripts/gen_placeholder_audio.sh
+# Step 4: fixed WAV inputs (plan: 16 kHz mono PCM; duration 30–60 s typical).
+# Outputs are gitignored. Default duration 40 s; shorten for faster dev replay:
+#   DURATION_SECONDS=5 bash scripts/gen_placeholder_audio.sh
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${ROOT}/data/audio"
 mkdir -p "${OUT}"
 
+DURATION_SECONDS="${DURATION_SECONDS:-40}"
+
 mk_wav() {
   local base="$1"
   local path="${OUT}/${base}.wav"
-  ffmpeg -y -loglevel error -f lavfi -i "anullsrc=r=16000:cl=mono" -t 5 -acodec pcm_s16le "${path}"
+  ffmpeg -y -loglevel error -f lavfi -i "anullsrc=r=16000:cl=mono" -t "${DURATION_SECONDS}" -acodec pcm_s16le "${path}"
   echo "wrote ${path}"
 }
 
@@ -18,4 +21,5 @@ for base in zh_clear en_clear mixed_clear; do
   mk_wav "${base}"
 done
 
-echo "Done. Verify with: python scripts/check_audio.py ${OUT}/*.wav"
+echo "Done (${DURATION_SECONDS}s each). Inspect: python scripts/check_audio.py ${OUT}/*.wav"
+echo "Strict Step 4 gates: python scripts/verify_step4_audio.py ${OUT}/*.wav"

@@ -145,7 +145,7 @@ async def fake_session(ws: WebSocket, send_lock: asyncio.Lock, session_id: str) 
 
 
 
-# --- Later steps (replay clock, translator, FakeASR).
+# --- Plan Step 5: replay clock (WAV → chunk ticks; no ASR yet).
 
 
 async def replay_audio_clock(
@@ -205,6 +205,9 @@ async def replay_audio_clock(
             },
             send_lock,
         )
+
+
+# --- Plan Step 7: OpenAI-compatible translator. Step 8: replay_with_asr (FakeASR + parallel translate).
 
 
 async def translate_stream(
