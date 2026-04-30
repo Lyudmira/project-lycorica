@@ -60,10 +60,12 @@ class VllmDflashConfigs:
 
 def _load_bench_module():
     path = ROOT / "scripts" / "bench_translate_nvsmi.py"
-    spec = importlib.util.spec_from_file_location("bench_translate_nvsmi", path)
+    name = "_bench_translate_nvsmi_sweep"
+    spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load {path}")
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 

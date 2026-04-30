@@ -1,0 +1,7 @@
+name,enforce_eager,max_model_len,max_num_batched_tokens,num_speculative_tokens,gpu_memory_utilization,wall_total_sec,ttft_sec,completion_tokens,tok_s_e2e,tok_s_decode,error
+baseline_default_shell_like,True,4096,4096,8,0.82,4.7372,0.1574,103,21.74,22.49,
+ablate_no_enforce_eager,False,4096,4096,8,0.82,,,,,,server did not become ready (timeout)
+ablate_ctx8192_batch8192,True,8192,8192,8,0.82,4.7091,0.1595,103,21.87,22.64,
+ablate_spec15,True,4096,4096,15,0.82,4.1355,0.1572,103,24.91,25.89,
+ablate_gpu_util_0_88,True,4096,4096,8,0.88,4.5901,0.1573,103,22.44,23.24,
+combo_fast_profile,False,8192,8192,15,0.88,0.9663,0.0669,103,106.59,114.51,
