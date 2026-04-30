@@ -86,7 +86,7 @@ Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
 | `scripts/prefetch_hf_weights.sh` | HF **`snapshot_download`** for three repos |
 | `scripts/tail_vllm_log.sh` | Tail **`${VLLM_LOG:-/tmp/vllm_restart.log}`** |
 | `scripts/bench_translate_nvsmi.py` | Python regression (invoked via **`repro_issue_translate_bench.sh`**) |
-| `scripts/sweep_vllm_bench_params.py` | Restart **`vllm serve`** over **`--grid default|factorial|no_eager_matrix`** and CSV-compare **tok/s** (free **8000** first); **`no_eager_matrix`** = seven all-no-eager (ctx/spec/util) cells with default **`max_num_seqs`** |
+| `scripts/sweep_vllm_bench_params.py` | Restart **`vllm serve`** over **`--grid default|factorial|no_eager_matrix`**; **`--cuda-devices 0,1`** round-robins cells across GPUs (**`--port`**, **`--port+1`**, …) in parallel; CSV **tok/s**; free ports first |
 
 ---
 

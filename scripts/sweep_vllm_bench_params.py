@@ -10,11 +10,17 @@ requires a new ``vllm serve`` process. This driver:
   4. Calls ``run_bench`` from ``bench_translate_nvsmi.py`` (same text + warmup defaults).
   5. Terminates the server and moves on.
 
-Usage (stop any other vLLM on the chosen port first):
+Usage (ensure ``--port`` … ``--port+N-1`` are free for ``N`` GPUs; unset tight ``CUDA_VISIBLE_DEVICES`` unless you mean to hide GPUs from the host):
 
   .venv-dflash/bin/python scripts/sweep_vllm_bench_params.py
   .venv-dflash/bin/python scripts/sweep_vllm_bench_params.py --grid factorial --output /tmp/sweep.csv
-  .venv-dflash/bin/python scripts/sweep_vllm_bench_params.py --grid no_eager_matrix -o records/benchmark_5080_single/no_eager_matrix.csv
+  .venv-dflash/bin/python scripts/sweep_vllm_bench_params.py \\
+    --grid no_eager_matrix --cuda-devices 0,1 --port 8000 -o /tmp/sweep.csv
+
+``--cuda-devices 0,1`` runs two worker threads: configs at indices 0,2,4,... use GPU 0 and
+``--port``, indices 1,3,5,... use GPU 1 and ``--port+1`` (each server still sees a single
+GPU in its child process). More than two devices are round-robin across
+``port, port+1, ...``.
 
 ``--grid default`` runs a small one-at-a-time ablation plus a combined \"fast\" profile.
 ``--grid factorial`` crosses eager × (4096 vs 8192 ctx) × (spec 8 vs 15) = 8 starts.
@@ -36,6 +42,7 @@ Comments in English per repo convention.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import csv
 import dataclasses
 import importlib.util
@@ -175,6 +182,13 @@ def _read_tail(path: Path, max_bytes: int = 16000) -> str:
     if len(data) > max_bytes:
         data = data[-max_bytes:]
     return data.decode("utf-8", errors="replace")
+
+
+def _parse_cuda_devices(s: str) -> list[int]:
+    parts = [p.strip() for p in s.split(",") if p.strip()]
+    if not parts:
+        return [0]
+    return [int(p, 10) for p in parts]
 
 
 def _terminate_tree(proc: subprocess.Popen[Any]) -> None:
@@ -321,10 +335,15 @@ def run_one(
     warmup_rounds: int,
     bench_mod: Any,
     log_dir: Path,
+    cuda_visible_devices: str | None = None,
+    nvsmi_physical_gpu_index: int | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     env = os.environ.copy()
     _maybe_hf_home(env)
-    env.setdefault("CUDA_VISIBLE_DEVICES", os.environ.get("CUDA_VISIBLE_DEVICES", "0"))
+    if cuda_visible_devices is not None:
+        env["CUDA_VISIBLE_DEVICES"] = cuda_visible_devices
+    else:
+        env.setdefault("CUDA_VISIBLE_DEVICES", os.environ.get("CUDA_VISIBLE_DEVICES", "0"))
     env.setdefault(
         "PYTORCH_CUDA_ALLOC_CONF",
         os.environ.get("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True"),
@@ -343,6 +362,11 @@ def run_one(
         stderr=subprocess.STDOUT,
     )
     base_url = f"http://127.0.0.1:{port}/v1"
+    if nvsmi_physical_gpu_index is not None:
+        nvsmi_i = nvsmi_physical_gpu_index
+    else:
+        cvd = env.get("CUDA_VISIBLE_DEVICES", "0")
+        nvsmi_i = int(str(cvd).split(",")[0].strip())
     try:
         if not _wait_ready(base_url, ready_timeout):
             log_fp.flush()
@@ -363,7 +387,7 @@ def run_one(
                     base_url=base_url,
                     model=SERVED_MODEL,
                     text=bench_mod.DEFAULT_BENCH_TEXT,
-                    gpu_index=0,
+                    gpu_index=nvsmi_i,
                     poll_interval_sec=0.1,
                     max_tokens=max_tokens,
                     dry_gpu=dry_gpu,
@@ -407,7 +431,19 @@ def main() -> int:
         default=Path("/tmp"),
         help="Per-cell vLLM stdout/stderr (default /tmp).",
     )
+    p.add_argument(
+        "--cuda-devices",
+        default="0",
+        help="Comma-separated physical GPU indices. Multiple values run workers in parallel "
+        "(round-robin configs); vLLM uses port, port+1, ... per GPU.",
+    )
     args = p.parse_args()
+
+    try:
+        cuda_devs = _parse_cuda_devices(args.cuda_devices)
+    except ValueError:
+        print("invalid --cuda-devices (expect comma-separated ints)", file=sys.stderr)
+        return 2
 
     if not VENV_PY.is_file():
         print("missing .venv-dflash; run SETUP_ENVS first", file=sys.stderr)
@@ -439,29 +475,69 @@ def main() -> int:
     ]
     rows: list[dict[str, Any]] = []
 
-    for cfg in grids:
-        print(f"\n=== {cfg.name} ===", flush=True)
+    def run_cell(
+        order_idx: int,
+        cfg: VllmDflashConfigs,
+        phys_gpu: int,
+        port: int,
+    ) -> tuple[int, dict[str, Any]]:
+        print(
+            f"\n=== [cuda:{phys_gpu} :{port}] {cfg.name} "
+            f"(cell {order_idx + 1}/{len(grids)}) ===",
+            flush=True,
+        )
         report, err = run_one(
             cfg,
             bind_host=args.bind_host,
-            port=args.port,
+            port=port,
             ready_timeout=args.ready_timeout,
             dry_gpu=dry_gpu,
             max_tokens=args.max_tokens,
             warmup_rounds=args.warmup_rounds,
             bench_mod=bench_mod,
             log_dir=args.log_dir,
+            cuda_visible_devices=str(phys_gpu),
+            nvsmi_physical_gpu_index=phys_gpu,
         )
         row = _row_dict(cfg, report, err)
-        rows.append(row)
         if err:
-            print(f"ERROR: {err}", file=sys.stderr, flush=True)
+            print(f"ERROR [cuda:{phys_gpu}] {cfg.name}: {err}", file=sys.stderr, flush=True)
         else:
             print(
-                f"wall={row['wall_total_sec']} ttft={row['ttft_sec']} "
+                f"[cuda:{phys_gpu}] wall={row['wall_total_sec']} ttft={row['ttft_sec']} "
                 f"tok_s_e2e={row['tok_s_e2e']} tok_s_decode={row['tok_s_decode']}",
                 flush=True,
             )
+        return order_idx, row
+
+    if len(cuda_devs) == 1:
+        for i, cfg in enumerate(grids):
+            _, row = run_cell(i, cfg, cuda_devs[0], args.port)
+            rows.append(row)
+    else:
+        buckets: dict[int, list[tuple[int, VllmDflashConfigs]]] = {d: [] for d in cuda_devs}
+        for i, cfg in enumerate(grids):
+            gpu_assign = cuda_devs[i % len(cuda_devs)]
+            buckets[gpu_assign].append((i, cfg))
+
+        def worker(
+            phys: int, work: list[tuple[int, VllmDflashConfigs]], port: int
+        ) -> list[tuple[int, dict[str, Any]]]:
+            acc: list[tuple[int, dict[str, Any]]] = []
+            for order_idx, cfg in work:
+                acc.append(run_cell(order_idx, cfg, phys, port))
+            return acc
+
+        merged: dict[int, dict[str, Any]] = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(cuda_devs)) as pool:
+            futs = []
+            for j, dev in enumerate(cuda_devs):
+                p = args.port + j
+                futs.append(pool.submit(worker, dev, buckets[dev], p))
+            for fut in concurrent.futures.as_completed(futs):
+                for order_idx, row in fut.result():
+                    merged[order_idx] = row
+        rows = [merged[i] for i in range(len(grids))]
 
     w = sys.stdout
     close_out: Any = None
