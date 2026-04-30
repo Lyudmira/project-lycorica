@@ -2,12 +2,13 @@
 
 Baseline machine snapshot: **`MACHINE_SNAPSHOT.txt`**.
 
-This project uses **two** virtualenv paths expected by launcher scripts:
+This project expects **`.venv-app`** and **`.venv-dflash`** for the baseline demo; **`.venv-asr`** is optional when **`ASR_ENGINE=qwen3`** (see §2b):
 
 | Path | Purpose |
 |------|---------|
 | `.venv-app` | FastAPI / `run_dev.sh` (port **8080**) |
 | `.venv-dflash` | **`vllm serve`**, smoke tests, benchmarks (port **8000**) |
+| `.venv-asr` | Optional **Qwen3-ASR** (``qwen-asr`` + PyTorch **cu130** + same app deps as **8080**) when `ASR_ENGINE=qwen3` |
 
 **Authoritative installs** live in **`requirements-app.lock.txt`** and **`requirements-dflash.lock.txt`**. Those files are produced with **`uv pip freeze`** tied to **`Python 3.11.15`** on Linux with **CUDA 13.x / driver 590.y** tier (see **`MACHINE_SNAPSHOT.txt`**). Do **not** hand-edit pinned lines unless upgrading intentionally.
 
@@ -61,6 +62,33 @@ Serve (example AWQ+DFlash):
 ```bash
 CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
 ```
+
+---
+
+## 2b. ASR-only environment (`.venv-asr`, optional)
+
+Use when running the **8080** app with **`ASR_ENGINE=qwen3`**. Keep this venv separate from **`.venv-dflash`**: `qwen-asr` pins **transformers** and optional **vllm** extras that must not fight your translator **vllm** pin.
+
+```bash
+bash scripts/bootstrap_asr_venv.sh
+```
+
+Smoke (downloads weights on first run):
+
+```bash
+./.venv-asr/bin/python scripts/test_qwen_asr_wav.py data/audio/zh_clear.wav
+```
+
+Run the app with real ASR (same shell as **GPU 0** unless you split devices):
+
+```bash
+export ASR_ENGINE=qwen3
+# Optional: local or community quantized tree if it loads via Qwen3ASRModel.from_pretrained
+export QWEN_ASR_MODEL="${QWEN_ASR_MODEL:-Qwen/Qwen3-ASR-1.7B}"
+CUDA_VISIBLE_DEVICES=0 bash scripts/run_dev.sh
+```
+
+**VRAM:** translator **vLLM** and **Qwen3-ASR** on one GPU is often tight; use a second GPU (`CUDA_VISIBLE_DEVICES=1` for one service) or run translation on another machine for experiments.
 
 ---
 

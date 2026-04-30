@@ -24,7 +24,7 @@ try:
 except ImportError:  # optional until app deps installed
     llm_client = None  # type: ignore[misc]
 
-from backend.fake_asr import FakeASR
+from backend.asr_factory import create_asr_engine
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
@@ -326,7 +326,7 @@ async def replay_with_asr(
     pending_translations: Set[asyncio.Task],
     chunk_ms: int = 100,
 ) -> None:
-    asr = FakeASR()
+    asr = create_asr_engine()
     await asr.start()
 
     session_id = f"s-{now_ms()}"

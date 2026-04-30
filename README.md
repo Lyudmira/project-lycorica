@@ -2,7 +2,7 @@
 
 Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`** (strict), **`MACHINE_SNAPSHOT.txt`**, **`requirements-app.lock.txt`**, **`requirements-dflash.lock.txt`**. Committed benchmark artefacts (3080 Ti baseline): **`records/benchmark_3080ti/`**.
 
-Thin **FastAPI** backend plus **static frontend** for validating a future real-time pipeline: **WebSocket fake stream** → optional **WAV replay** → **ASR adapter (currently `FakeASR`)** → **`vLLM` (Qwen + DFlash speculative decoding)** → **translation**. Real ASR is not wired yet; speculative draft text in the UI remains a placeholder on the full chain.
+Thin **FastAPI** backend plus **static frontend** for validating a future real-time pipeline: **WebSocket fake stream** → optional **WAV replay** → **ASR adapter** (`FakeASR` by default, or **`ASR_ENGINE=qwen3`** via `qwen-asr` / **Qwen3-ASR**) → **`vLLM` (Qwen + DFlash speculative decoding)** → **translation**. There is no single canonical Hugging Face id named ``qwen3-asr-1.7b-awq-q8``; use **`QWEN_ASR_MODEL`** for BF16 (**`Qwen/Qwen3-ASR-1.7B`**) or a **local/community** checkpoint if **`Qwen3ASRModel.from_pretrained`** accepts it. Speculative draft text in the UI remains a placeholder on the full chain.
 
 Separate virtualenvs keep the app light and `vLLM`/CUDA heavy deps isolated:
 
@@ -10,6 +10,7 @@ Separate virtualenvs keep the app light and `vLLM`/CUDA heavy deps isolated:
 |------|---------|
 | `.venv-app` | FastAPI, Uvicorn, `openai`, static serving |
 | `.venv-dflash` | `vllm` nightly, PyTorch, CUDA — used only to run the inference server |
+| `.venv-asr` | Optional: `qwen-asr` + PyTorch (cu130) + app deps when **`ASR_ENGINE=qwen3`** (see **`SETUP_ENVS.md`** §2b) |
 
 This repository expects those paths (see `scripts/run_dev.sh`, `scripts/run_vllm_dflash*.sh`).
 
@@ -21,6 +22,8 @@ This repository expects those paths (see `scripts/run_dev.sh`, `scripts/run_vllm
 |------|------|
 | `backend/main.py` | FastAPI: `/`, `/ws/session`, replay + translation paths |
 | `backend/fake_asr.py` | Placeholder ASR |
+| `backend/qwen3_asr_engine.py` | Real ASR path: **`qwen-asr`** transformers backend (chunked partials + final) |
+| `backend/asr_factory.py` | **`ASR_ENGINE`** dispatch (`fake` / `qwen3`) |
 | `frontend/index.html` | UI and WebSocket client |
 | `scripts/run_dev.sh` | Uvicorn for the app on **port 8080** |
 | `scripts/run_vllm_dflash.sh` | BF16 `Qwen/Qwen3.5-4B` + DFlash drafter on **port 8000** |
@@ -28,6 +31,8 @@ This repository expects those paths (see `scripts/run_dev.sh`, `scripts/run_vllm
 | `scripts/run_vllm_awq_nospec.sh` | Same AWQ **without** speculative decoding (A/B vs DFlash, less VRAM) |
 | `scripts/patch_vllm_qwen3_dflash_dtype.py` | Idempotent vLLM fix for AWQ+DFlash `fc` dtype (run by AWQ launcher) |
 | `scripts/test_translate.py` | OpenAI client smoke test against local `vLLM` |
+| `scripts/bootstrap_asr_venv.sh` | Create **`.venv-asr`** (app lock + **cu130** torch + **`qwen-asr`**) |
+| `scripts/test_qwen_asr_wav.py` | Offline one-file ASR smoke (**`.venv-asr`**) |
 
 The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1`; keep **8080** (app) and **8000** (`vLLM`) distinct.
 
