@@ -22,6 +22,7 @@ Thin **FastAPI** backend plus **static frontend** for a real-time pipeline test 
 | `scripts/run_vllm_dflash_awq.sh` | `QuantTrio/Qwen3.5-4B-AWQ` + same DFlash draft (tighter VRAM) |
 | `scripts/run_vllm_awq_nospec.sh` | Same AWQ **without** speculative decoding (A/B vs DFlash, less VRAM) |
 | `scripts/run_vllm_qwen3_asr.sh` | **Qwen3-ASR** via **`vllm serve`** (default **port 8001**; same **`.venv-dflash`**) |
+| `scripts/pipeline_french_mp3_asr_translate.py` | **Chunk ASR (8001) → translate AWQ+DFlash (8000)** for a media file (default `French_example.mp3`) |
 | `scripts/patch_vllm_qwen3_dflash_dtype.py` | Idempotent vLLM fix for AWQ+DFlash `fc` dtype (run by AWQ launcher) |
 | `scripts/test_translate.py` | OpenAI client smoke test against local `vLLM` |
 | `scripts/test_qwen_asr_wav.py` | **Legacy** `qwen-asr` script — prefer **`run_vllm_qwen3_asr.sh`** + HTTP API |
