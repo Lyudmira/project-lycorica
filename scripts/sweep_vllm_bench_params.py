@@ -18,8 +18,15 @@ Usage (stop any other vLLM on the chosen port first):
 ``--grid default`` runs a small one-at-a-time ablation plus a combined \"fast\" profile.
 ``--grid factorial`` crosses eager × (4096 vs 8192 ctx) × (spec 8 vs 15) = 8 starts.
 
-Depends on the same venv as ``run_vllm_dflash_awq.sh`` and on ``requests`` only for the
-health probe uses stdlib ``urllib``.
+Without ``--enforce-eager``, vLLM may enable CUDA graph capture; on Qwen3.5 + DFlash the
+engine then needs enough **Mamba cache** slots for ``max_num_seqs`` (default 256). At
+``--gpu-memory-utilization 0.82`` this can **fail immediately** with
+``ValueError: max_num_seqs (256) exceeds available Mamba cache blocks (...)`` — the API
+never comes up, so a naïve health loop looks like a \"timeout\". The sweep lowers
+``--max-num-seqs`` for those cells when needed (see ``VllmDflashConfigs.max_num_seqs``).
+Each server start logs stdout/stderr under ``/tmp/vllm_sweep_<name>.log``.
+
+Depends on the same venv as ``run_vllm_dflash_awq.sh``; health probe uses stdlib ``urllib``.
 
 Comments in English per repo convention.
 """
@@ -31,6 +38,7 @@ import dataclasses
 import importlib.util
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -46,6 +54,9 @@ VENV_PY = VENV_BIN / "python"
 VENV_VLLM = VENV_BIN / "vllm"
 PATCH_SCRIPT = ROOT / "scripts" / "patch_vllm_qwen3_dflash_dtype.py"
 SERVED_MODEL = "QuantTrio/Qwen3.5-4B-AWQ"
+# When CUDA graphs are on, vLLM ties max_num_seqs to Mamba cache blocks; low gpu util can cap blocks < 256.
+# Error seen: max_num_seqs (256) exceeds available Mamba cache blocks (235).
+NO_EAGER_SAFE_MAX_NUM_SEQS = 235
 
 
 @dataclasses.dataclass
@@ -56,6 +67,8 @@ class VllmDflashConfigs:
     max_num_batched_tokens: int
     num_speculative_tokens: int
     gpu_memory_utilization: float
+    # If set, passed as --max-num-seqs (required for some no-eager + low gpu util combos).
+    max_num_seqs: int | None = None
 
 
 def _load_bench_module():
@@ -117,6 +130,12 @@ def _build_argv(cfg: VllmDflashConfigs, host: str, port: int) -> list[str]:
             str(cfg.max_model_len),
             "--gpu-memory-utilization",
             str(cfg.gpu_memory_utilization),
+        ]
+    )
+    if cfg.max_num_seqs is not None:
+        cmd.extend(["--max-num-seqs", str(cfg.max_num_seqs)])
+    cmd.extend(
+        [
             "--trust-remote-code",
             "--host",
             host,
@@ -140,6 +159,19 @@ def _wait_ready(base: str, timeout_sec: float, interval: float = 2.0) -> bool:
             pass
         time.sleep(interval)
     return False
+
+
+def _log_stem(name: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_.-]+", "_", name)[:120]
+
+
+def _read_tail(path: Path, max_bytes: int = 16000) -> str:
+    if not path.is_file():
+        return ""
+    data = path.read_bytes()
+    if len(data) > max_bytes:
+        data = data[-max_bytes:]
+    return data.decode("utf-8", errors="replace")
 
 
 def _terminate_tree(proc: subprocess.Popen[Any]) -> None:
@@ -166,7 +198,12 @@ def default_grid() -> list[VllmDflashConfigs]:
     )
     return [
         b,
-        dataclasses.replace(b, name="ablate_no_enforce_eager", enforce_eager=False),
+        dataclasses.replace(
+            b,
+            name="ablate_no_enforce_eager",
+            enforce_eager=False,
+            max_num_seqs=NO_EAGER_SAFE_MAX_NUM_SEQS,
+        ),
         dataclasses.replace(
             b,
             name="ablate_ctx8192_batch8192",
@@ -199,6 +236,7 @@ def factorial_grid() -> list[VllmDflashConfigs]:
                         max_num_batched_tokens=btok,
                         num_speculative_tokens=spec,
                         gpu_memory_utilization=0.82,
+                        max_num_seqs=NO_EAGER_SAFE_MAX_NUM_SEQS if not eager else None,
                     )
                 )
     return out
@@ -216,6 +254,7 @@ def _row_dict(
         "max_num_batched_tokens": cfg.max_num_batched_tokens,
         "num_speculative_tokens": cfg.num_speculative_tokens,
         "gpu_memory_utilization": cfg.gpu_memory_utilization,
+        "max_num_seqs": "" if cfg.max_num_seqs is None else cfg.max_num_seqs,
         "error": error or "",
     }
     if report:
@@ -247,6 +286,7 @@ def run_one(
     max_tokens: int,
     warmup_rounds: int,
     bench_mod: Any,
+    log_dir: Path,
 ) -> tuple[dict[str, Any] | None, str | None]:
     env = os.environ.copy()
     _maybe_hf_home(env)
@@ -258,17 +298,31 @@ def run_one(
 
     _run_patch()
     argv = _build_argv(cfg, bind_host, port)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / f"vllm_sweep_{_log_stem(cfg.name)}.log"
+    log_fp = open(log_path, "w", encoding="utf-8", errors="replace")
     proc = subprocess.Popen(
         argv,
         cwd=str(ROOT),
         env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=log_fp,
+        stderr=subprocess.STDOUT,
     )
     base_url = f"http://127.0.0.1:{port}/v1"
     try:
         if not _wait_ready(base_url, ready_timeout):
-            return None, "server did not become ready (timeout)"
+            log_fp.flush()
+            tail = _read_tail(log_path)
+            code = proc.poll()
+            if code is not None:
+                return (
+                    None,
+                    f"vLLM exited before ready (exit {code}). Log: {log_path}\n--- tail ---\n{tail}",
+                )
+            return (
+                None,
+                f"server did not become ready (timeout). Log: {log_path}\n--- tail ---\n{tail}",
+            )
         try:
             report = dict(
                 bench_mod.run_bench(
@@ -287,6 +341,8 @@ def run_one(
         return report, None
     finally:
         _terminate_tree(proc)
+        log_fp.flush()
+        log_fp.close()
 
 
 def main() -> int:
@@ -307,6 +363,12 @@ def main() -> int:
         help="Poll nvidia-smi during the timed bench (slower; off by default).",
     )
     p.add_argument("-o", "--output", type=Path, help="Write CSV results here.")
+    p.add_argument(
+        "--log-dir",
+        type=Path,
+        default=Path("/tmp"),
+        help="Per-cell vLLM stdout/stderr (default /tmp).",
+    )
     args = p.parse_args()
 
     if not VENV_PY.is_file():
@@ -327,6 +389,7 @@ def main() -> int:
         "max_num_batched_tokens",
         "num_speculative_tokens",
         "gpu_memory_utilization",
+        "max_num_seqs",
         "wall_total_sec",
         "ttft_sec",
         "completion_tokens",
@@ -347,6 +410,7 @@ def main() -> int:
             max_tokens=args.max_tokens,
             warmup_rounds=args.warmup_rounds,
             bench_mod=bench_mod,
+            log_dir=args.log_dir,
         )
         row = _row_dict(cfg, report, err)
         rows.append(row)
