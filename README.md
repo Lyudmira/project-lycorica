@@ -1,10 +1,10 @@
 # silent-terminal-demo (Project Lycorica test bench)
 
-Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`** (strict), **`MACHINE_SNAPSHOT.txt`**, **`requirements-dflash.lock.txt`** (`requirements-app.lock.txt` is a legacy minimal snapshot only). Committed benchmark artefacts (3080 Ti baseline): **`records/benchmark_3080ti/`**.
+Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`**, **`MACHINE_SNAPSHOT.txt`**, **`requirements-dflash.lock.txt`**, **`requirements-dflash.txt`**. (`requirements-app.lock.txt` is legacy — **do not** sync it into **`.venv-dflash`**.) Benchmark artefacts: **`records/benchmark_3080ti/`**.
 
-Thin **FastAPI** backend plus **static frontend** for validating a future real-time pipeline: **WebSocket fake stream** → optional **WAV replay** → **ASR adapter** (**`FakeASR`**; in-process **`qwen-asr`** is **not** supported in the unified env due to **`transformers` pin conflicts** — see **`SETUP_ENVS.md`**) → **`vLLM` (Qwen + DFlash speculative decoding)** → **translation**. Speculative draft text in the UI remains a placeholder on the full chain.
+Thin **FastAPI** backend plus **static frontend** for a real-time pipeline test bench: **WebSocket fake stream** → **WAV replay** → **ASR** (**`FakeASR`** in-process; real ASR shape = second **`vllm serve`** for **Qwen3-ASR**, **`scripts/run_vllm_qwen3_asr.sh`**, over HTTP — see **`SETUP_ENVS.md`**) → **`vllm` translation** (**Qwen3.5 AWQ + DFlash** on **8000**) → **translation**. Draft speculative UI is still placeholder on the full chain.
 
-**Single Python environment:** everything runs from **`.venv-dflash`** (8080 app and 8000 **`vllm serve`** are two **processes**, one **interpreter** tree). See **`scripts/run_dev.sh`** and **`scripts/run_vllm_dflash*.sh`**.
+**Single Python env (`.venv-dflash`):** **8080** app, **8000** translation **`vllm`**, **8001** ASR **`vllm`** by default — three **processes**, one **interpreter** tree.
 
 ---
 
@@ -14,24 +14,25 @@ Thin **FastAPI** backend plus **static frontend** for validating a future real-t
 |------|------|
 | `backend/main.py` | FastAPI: `/`, `/ws/session`, replay + translation paths |
 | `backend/fake_asr.py` | Placeholder ASR |
-| `backend/qwen3_asr_engine.py` | Real ASR path: **`qwen-asr`** transformers backend (chunked partials + final) |
+| `backend/qwen3_asr_engine.py` | **Unused** reference: in-process **`qwen-asr`** (superseded by **`vllm serve` ASR**) |
 | `backend/asr_factory.py` | **`ASR_ENGINE`** dispatch (`fake` / `qwen3`) |
 | `frontend/index.html` | UI and WebSocket client |
 | `scripts/run_dev.sh` | Uvicorn for the app on **port 8080** |
 | `scripts/run_vllm_dflash.sh` | BF16 `Qwen/Qwen3.5-4B` + DFlash drafter on **port 8000** |
 | `scripts/run_vllm_dflash_awq.sh` | `QuantTrio/Qwen3.5-4B-AWQ` + same DFlash draft (tighter VRAM) |
 | `scripts/run_vllm_awq_nospec.sh` | Same AWQ **without** speculative decoding (A/B vs DFlash, less VRAM) |
+| `scripts/run_vllm_qwen3_asr.sh` | **Qwen3-ASR** via **`vllm serve`** (default **port 8001**; same **`.venv-dflash`**) |
 | `scripts/patch_vllm_qwen3_dflash_dtype.py` | Idempotent vLLM fix for AWQ+DFlash `fc` dtype (run by AWQ launcher) |
 | `scripts/test_translate.py` | OpenAI client smoke test against local `vLLM` |
-| `scripts/test_qwen_asr_wav.py` | **Experimental**: offline ASR via `qwen-asr` (conflicts with unified env — reference only) |
+| `scripts/test_qwen_asr_wav.py` | **Legacy** `qwen-asr` script — prefer **`run_vllm_qwen3_asr.sh`** + HTTP API |
 
-The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1`; keep **8080** (app) and **8000** (`vLLM`) distinct.
+The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1` for translation; keep **8080** (app), **8000** (LLM), **8001** (ASR server default) distinct.
 
 ---
 
 ## Quick start (conceptual)
 
-Create **`.venv-dflash`** and **`uv pip sync`** **`requirements-dflash.lock.txt`** with the **cu130** index — see **`SETUP_ENVS.md`**. Baseline **`MACHINE_SNAPSHOT.txt`** records driver/Python.
+Create **`.venv-dflash`** and **`uv pip sync`** **`requirements-dflash.lock.txt`** with **nightly vLLM + cu130** indexes (or bootstrap per **`SETUP_ENVS.md`** if the `vllm` wheel rotated). **`MACHINE_SNAPSHOT.txt`** records the frozen stack.
 
 Then:
 

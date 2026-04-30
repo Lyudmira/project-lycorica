@@ -1,29 +1,36 @@
-# Snapshot of the machine used to freeze dependencies (baseline for bug repro)
+# Snapshot of the machine used to freeze **requirements-dflash.lock.txt** (2026-04-30 refresh)
 
-Collected 2026-04-29. **If your goal is to reproduce inference bugs**, match this stack as closely as hardware allows.
+**If your goal is to reproduce inference bugs**, match CUDA driver tier and Python major; **vLLM nightly wheels rotate** — exact `+g…` suffixes may differ until you re-freeze.
 
 | Field | Value |
-|-------|--------|
+|-------|-------|
 | OS kernel | Linux 6.8.0-110-generic |
 | NVIDIA driver | 590.48.01 (`nvidia-smi`) |
 | Driver-reported CUDA | 13.1 |
-| Python (both venvs) | **3.11.15** |
-| uv CLI | **0.11.1** |
+| Python (`.venv-dflash`) | **3.12.3** |
+| uv CLI | **0.11.1** (see `uv --version`) |
 
-## vLLM build identity
+## vLLM build identity (current lock)
 
-Frozen line (`requirements-dflash.lock.txt`):
+Example frozen line from **`requirements-dflash.lock.txt`**:
 
-  vllm==0.20.1rc1.dev71+g4a42aba38
+  vllm==0.20.1rc1.dev105+g3ca6ca210
 
-This is **not** a conventional PyPI release; it exists because the baseline machine installed from a nightly / VCS build. Install the **same artefact commit** elsewhere if mirrors cannot serve that exact string (see SETUP_ENVS.md).
+Install path: **nightly wheels** + **`vllm[audio]`** (for **Qwen3-ASR**) + **PyTorch `cu130`**. If `uv pip sync` cannot resolve this exact line (wheel retired), run the **bootstrap block** in **`SETUP_ENVS.md` §1, then `uv pip freeze` into the lock again.
 
 ## PyTorch CUDA flavour
 
-The lock pins:
+  torch==2.11.0+cu130  
+  torchvision==0.26.0+cu130  
+  torchaudio==2.11.0+cu130  
 
-  torch==2.11.0+cu130
-  torchvision==0.26.0+cu130
-  torchaudio==2.11.0+cu130
+**must** use **`--extra-index-url https://download.pytorch.org/whl/cu130`** (and typically **`--index-strategy unsafe-best-match`** with **`uv`**).
 
-Reproduction commands **must** pass the **`cu130`** extra index for those wheels (`SETUP_ENVS.md`).
+## One env, two serving roles
+
+| Role | Script | Default port |
+|------|--------|----------------|
+| Qwen3.5 **AWQ** + **DFlash** (translation) | **`scripts/run_vllm_dflash_awq.sh`** | 8000 |
+| **Qwen3-ASR** | **`scripts/run_vllm_qwen3_asr.sh`** | 8001 |
+
+Same **`.venv-dflash`** interpreter; **two GPUs** or **time-slice** recommended — do not load both heavy models on one 12 GB GPU without tuning.

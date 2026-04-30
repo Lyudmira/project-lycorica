@@ -1,19 +1,13 @@
 """
-Streaming-shaped ASR using official ``qwen-asr`` (transformers backend).
+Unused in production path: in-process ``qwen-asr`` / ``transformers`` backend.
 
-Not used in the default **single `.venv-dflash`** workflow: installing ``qwen-asr``
-conflicts with this repository's **vLLM** ``transformers`` pins. Kept as reference
-if you run a **separate** interpreter or upstream changes alignment.
+The unified environment serves **Qwen3-ASR** via **``vllm serve``** (see
+``scripts/run_vllm_qwen3_asr.sh``) using the same ``vllm[audio]`` stack as
+translation + DFlash. This module remains as reference-only code.
 
-This is a test-bench adapter: partials re-transcribe a trailing audio window on a
-fixed audio-timeline cadence; ``finish`` runs one full-buffer pass and emits
-``stable=True``. For true token streaming, use the upstream vLLM streaming demo
-instead — it cannot share one GPU trivially with a separate translator vLLM.
-
-``QWEN_ASR_MODEL`` may be a Hugging Face id (e.g. ``Qwen/Qwen3-ASR-1.7B``) or a
-local path. If you have a community AWQ / int8 build that remains compatible
-with ``Qwen3ASRModel.from_pretrained``, point this env var there; there is no
-single canonical ``*-AWQ-Q8`` id on the Hub as of this commit.
+Originally a test-bench adapter: partials re-transcribe a trailing audio window;
+``finish`` ran one full-buffer pass with ``stable=True``. Prefer upstream vLLM
+streaming / HTTP for real deployments.
 """
 
 from __future__ import annotations

@@ -1,39 +1,62 @@
 # Reproduce baseline environment (**required** lockfile — `requirements-dflash.lock.txt`)
 
-Baseline machine snapshot: **`MACHINE_SNAPSHOT.txt`**.
+Snapshot & tuning notes: **`MACHINE_SNAPSHOT.txt`**.
 
-The repo uses **one** Python virtualenv (**.venv-dflash**) for **both**:
+The repo uses **one** Python virtualenv (**.venv-dflash**) for:
 
-- **`vllm serve`** and translation smokes (default **port 8000**)
-- **FastAPI / uvicorn** for the demo UI (default **port 8080** via **`scripts/run_dev.sh`**)
+- **`vllm serve`** — **translation** (Qwen3.5 AWQ + **DFlash**, port **8000**) and/or **ASR** (**Qwen3-ASR**, default port **8001** via **`scripts/run_vllm_qwen3_asr.sh`**)
+- **FastAPI / uvicorn** demo UI (port **8080**, **`scripts/run_dev.sh`**)
 
-`fastapi`, `uvicorn`, `openai`, and the rest of the inference stack are already pinned together in **`requirements-dflash.lock.txt`**. **`requirements-app.lock.txt`** is kept only as a **historical minimal** reference (CI / diff); new work should **sync from `requirements-dflash.lock.txt`** only.
+Everything is pinned in **`requirements-dflash.lock.txt`** (`vllm[audio]` stack for **Qwen3-ASR** per upstream recipes). **`requirements-app.lock.txt`** is **not** for syncing into `.venv-dflash` (see §7).
 
 | Path | Purpose |
 |------|---------|
-| `.venv-dflash` | **All** Python: app + vLLM + PyTorch **cu130** |
+| `.venv-dflash` | **All** Python: app + **vLLM** + **PyTorch cu130** + audio extras |
 
-Install **`uv`** at the pinned minor if you can: **`uv 0.11.1`** (see `uv --version`). Newer minors usually work but are outside the reproduced matrix.
+Install **`uv`** if needed (**`uv 0.11.1`** in **`MACHINE_SNAPSHOT.txt`**).
 
 ---
 
 ## 1. Create or refresh `.venv-dflash`
 
-**You must supply the PyTorch `cu130` wheel index**, otherwise lines like **`torch==2.11.0+cu130`** do not resolve:
+Nightly **`vllm`** wheels **expire**; if **`uv pip sync requirements-dflash.lock.txt`** fails on the **`vllm==…+g…`** line, use **bootstrap** first, then **re-freeze**.
+
+### 1a. Preferred: sync from the lock (when wheels still match)
 
 ```bash
-UV_PYTHON=python3.11 uv venv --python 3.11 .venv-dflash
+UV_PYTHON=python3.12 uv venv --python 3.12 .venv-dflash
 
 uv pip sync requirements-dflash.lock.txt \
   --python .venv-dflash/bin/python \
+  --extra-index-url https://wheels.vllm.ai/nightly \
   --extra-index-url https://download.pytorch.org/whl/cu130 \
   --extra-index-url https://pypi.org/simple \
   --index-strategy unsafe-best-match
 ```
 
-If **`charset-normalizer`** (or similar) fails resolution because it appeared first on the Torch index at a different version, **`unsafe-best-match`** (above) is the usual fix. For the **exact** **`vllm==…+g…`** line in the lockfile you may need the **same nightly / git wheel index** your **`MACHINE_SNAPSHOT.txt`** machine used.
+Always pass **`https://wheels.vllm.ai/nightly`** when the lock contains a **pre-release / dev** `vllm` build.
 
-Python **3.11** is the documented baseline; **3.12** may work on your machine but is outside the frozen matrix until **`MACHINE_SNAPSHOT.txt`** / lock are regenerated there.
+### 1b. Bootstrap (when sync cannot resolve `vllm`)
+
+```bash
+UV_PYTHON=python3.12 uv venv --python 3.12 .venv-dflash
+
+uv pip install "vllm[audio]" --prerelease allow \
+  --python .venv-dflash/bin/python \
+  --extra-index-url https://wheels.vllm.ai/nightly \
+  --extra-index-url https://download.pytorch.org/whl/cu130 \
+  --extra-index-url https://pypi.org/simple \
+  --index-strategy unsafe-best-match
+```
+
+Then install any demo-only pins missing from your tree (compare with the lock), and **maintainers** run:
+
+```bash
+uv pip freeze --python .venv-dflash/bin/python \
+  | grep -v '^Using Python' > requirements-dflash.lock.txt
+```
+
+**Python:** **`MACHINE_SNAPSHOT.txt`** documents **3.12.3** for the current freeze; **3.11** may still work but is not what this lock was generated from.
 
 ---
 
@@ -45,7 +68,7 @@ Before serving AWQ+DFlash (**idempotent**, safe repeats):
 ./.venv-dflash/bin/python scripts/patch_vllm_qwen3_dflash_dtype.py
 ```
 
-Serve (example AWQ+DFlash):
+Serve **translation** (AWQ + DFlash):
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
@@ -53,7 +76,18 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh
 
 ---
 
-## 3. FastAPI demo (same interpreter)
+## 3. Qwen3-ASR (second `vllm` process, same venv)
+
+```bash
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_vllm_qwen3_asr.sh
+# → http://0.0.0.0:8001/v1 by default
+```
+
+Wire clients (e.g. FastAPI) to **`VLLM_ASR_PORT`**; keep translation on **8000**.
+
+---
+
+## 4. FastAPI demo (same interpreter)
 
 ```bash
 bash scripts/run_dev.sh
@@ -62,15 +96,13 @@ bash scripts/run_dev.sh
 
 ---
 
-## 4. In-process Qwen3-ASR (`qwen-asr`) — **not supported** in this layout
+## 5. In-process `qwen-asr` PyPI package — **not used**
 
-The **`qwen-asr`** package pins **`transformers`** versions that **conflict** with this repo’s **vLLM** stack. Use **`ASR_ENGINE=fake`** for the bundled test bench, or plan a **separate `vllm serve` ASR** process / HTTP client (not wired in-tree). **`backend/qwen3_asr_engine.py`** remains as reference code only.
+The **`qwen-asr`** library pins **`transformers`** versions incompatible with **vLLM** here. ASR is expected via **`vllm serve Qwen/Qwen3-ASR-1.7B`** (see §3). **`backend/qwen3_asr_engine.py`** remains as **unused** reference code. **`ASR_ENGINE=fake`** is the bundled replay default until HTTP ASR is wired into **`backend/main.py`**.
 
 ---
 
-## 5. Hugging Face cache auth
-
-Heavy downloads rely on **`huggingface_hub`**. Optionally:
+## 6. Hugging Face cache auth
 
 ```bash
 export HF_TOKEN=...
@@ -80,36 +112,32 @@ Caches default to **`~/.cache/huggingface`** (or **`HF_HOME`** if set).
 
 ---
 
-## 6. When “same lock” refuses to install
+## 7. When “same lock” refuses to install
 
-1. **`vllm==0.20.1rc1.dev71+g4a42aba38`**: reinstall from matching **upstream commit** / nightly index your baseline used (`MACHINE_SNAPSHOT.txt`), **then run** `patch_vllm_qwen3_dflash_dtype.py`.
-2. **Driver too old**: **590.x / CUDA runtime 13.1 tier** baseline; older drivers may refuse `+cu130` wheels entirely.
-3. **Python drift**: out of baseline — recreate with the **exact** Python **/ `uv`** pair you froze the lock against.
-
-Never “upgrade” Torch or vLLM ad hoc while asserting environment parity unless you regenerate **`requirements-dflash.lock.txt`** from the canonical machine.
+1. **Retired `vllm` nightly wheel**: use §**1b** bootstrap, then re-freeze (§**8**).
+2. **Driver too old**: **590.x / CUDA 13.1** tier baseline; older drivers may refuse **`+cu130`** wheels.
+3. **Python drift**: recreate **`.venv-dflash`** at **3.12** (or regenerate the lock from your chosen Python).
 
 ---
 
-## 7. Regenerating lockfiles (maintainers after intentional upgrades)
+## 8. Regenerating `requirements-dflash.lock.txt`
 
 ```bash
 uv pip freeze --python .venv-dflash/bin/python \
   | grep -v '^Using Python' > requirements-dflash.lock.txt
 ```
 
-**Never** run **`uv pip sync requirements-app.lock.txt --python .venv-dflash/bin/python`** — that file is a **tiny** subset and will **strip** the inference stack from `.venv-dflash`. Use **`requirements-dflash.lock.txt`** only for that venv.
+**Never** run **`uv pip sync requirements-app.lock.txt --python .venv-dflash/bin/python`** — it **strips** the inference stack.
 
 ---
 
-## 8. Reproduce investigation commands (frozen shell wrappers)
+## 9. Reproduce investigation commands (frozen shell wrappers)
 
-After **`CUDA_VISIBLE_DEVICES=… bash scripts/run_vllm_dflash_awq.sh`** (or **`run_vllm_awq_nospec.sh`**) exposes **`http://127.0.0.1:8000/v1`**:
+After **`run_vllm_dflash_awq.sh`** exposes **`http://127.0.0.1:8000/v1`**:
 
 ```bash
 bash scripts/diag_vllm.sh
 bash scripts/repro_issue_translate_bench.sh
 ```
 
-Commit significant JSON/text under **`records/benchmark_3080ti/`** (not under gitignored **`logs/`**) — see **`records/benchmark_3080ti/README.md`**.
-
-Smokes / HF prefetch: **`smoke_translate_awq.sh`**, **`prefetch_hf_weights.sh`** (see **`README.md`** table).
+Smokes / HF prefetch: **`smoke_translate_awq.sh`**, **`prefetch_hf_weights.sh`** (see **`README.md`**).
