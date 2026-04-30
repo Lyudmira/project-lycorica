@@ -74,7 +74,17 @@
       <button id="translate" type="button">Test DFlash translation</button>
       <button id="replay_asr" type="button">Start replay + ASR (fake)</button>
     </div>
-    <p class="hint">WebSocket on first click. Placeholder WAVs (Step 4): <code>bash scripts/gen_placeholder_audio.sh</code> (default 40s; <code>DURATION_SECONDS=5</code> for quick tests). Validate: <code>python scripts/verify_step4_audio.py data/audio/*.wav</code>. Replay smoke: <code>python scripts/smoke_step5_replay_ws.py</code> (starts its own 2s WAV). Translation: <code>bash scripts/run_vllm_dflash_awq.sh</code>; <code>.venv-dflash/bin/python scripts/test_translate.py</code>. Dev server: <code>bash scripts/run_dev.sh</code> (same <code>.venv-dflash</code> as vLLM).</p>
+    <div style="margin-top: 12px;">
+      <label class="label" for="mediaPath" style="display:block;margin-bottom:6px;">Media file (allowed under repo or /workspace)</label>
+      <input id="mediaPath" type="text" value="/workspace/French_example.mp3" spellcheck="false" style="width:min(720px, 95%); padding:10px; border-radius:10px; border:1px solid #333; background:#111; color:#eee; font-size:14px;" />
+      <button id="vllm_media" type="button" style="margin-top:8px;">Stream media (vLLM ASR → EN)</button>
+    </div>
+    <p class="hint">WebSocket on first click. Placeholder WAVs (Step 4): <code>bash scripts/gen_placeholder_audio.sh</code> (default 40s; <code>DURATION_SECONDS=5</code> for quick tests). Validate: <code>python scripts/verify_step4_audio.py data/audio/*.wav</code>. Replay smoke: <code>python scripts/smoke_step5_replay_ws.py</code> (starts its own 2s WAV). Translation: <code>bash scripts/run_vllm_dflash_awq.sh</code>; <code>.venv-dflash/bin/python scripts/test_translate.py</code>. Dev server: <code>bash scripts/run_dev.sh</code> (same <code>.venv-dflash</code> as vLLM). File pipeline: ASR <code>bash scripts/run_vllm_qwen3_asr.sh</code> (:8001), translate AWQ on :8000; optional env <code>VLLM_ASR_OPENAI_BASE</code>, <code>VLLM_OPENAI_BASE</code>.</p>
+
+    <div class="panel">
+      <div class="label">Running transcript (chunk FR / EN)</div>
+      <div id="transcript" class="debug" style="max-height:220px;"></div>
+    </div>
 
     <div class="panel">
       <div class="label">ASR</div>
@@ -115,6 +125,17 @@ function render() {
 function onMessage(event) {
   const msg = JSON.parse(event.data);
   log(msg);
+
+  if (msg.type === "pipeline_started") {
+    document.getElementById("transcript").textContent = "";
+  }
+
+  if (msg.type === "transcript_line") {
+    const el = document.getElementById("transcript");
+    el.textContent +=
+      "[" + msg.chunk + "] FR: " + msg.french + "\n    EN: " + msg.english + "\n\n";
+    el.scrollTop = el.scrollHeight;
+  }
 
   if (msg.type === "asr_partial") {
     document.getElementById("asr").textContent = msg.text;
@@ -202,6 +223,19 @@ document.getElementById("replay_asr").onclick = () => {
   withConnection(() => {
     ws.send(
       JSON.stringify({ type: "start_replay_asr", file: "zh_clear.wav" })
+    );
+  });
+};
+
+document.getElementById("vllm_media").onclick = () => {
+  const path = document.getElementById("mediaPath").value.trim();
+  withConnection(() => {
+    ws.send(
+      JSON.stringify({
+        type: "start_vllm_media_pipeline",
+        path: path || "/workspace/French_example.mp3",
+        chunk_seconds: 30,
+      })
     );
   });
 };
