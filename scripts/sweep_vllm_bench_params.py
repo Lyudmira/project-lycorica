@@ -14,9 +14,12 @@ Usage (stop any other vLLM on the chosen port first):
 
   .venv-dflash/bin/python scripts/sweep_vllm_bench_params.py
   .venv-dflash/bin/python scripts/sweep_vllm_bench_params.py --grid factorial --output /tmp/sweep.csv
+  .venv-dflash/bin/python scripts/sweep_vllm_bench_params.py --grid no_eager_matrix -o records/benchmark_5080_single/no_eager_matrix.csv
 
 ``--grid default`` runs a small one-at-a-time ablation plus a combined \"fast\" profile.
 ``--grid factorial`` crosses eager × (4096 vs 8192 ctx) × (spec 8 vs 15) = 8 starts.
+``--grid no_eager_matrix`` runs seven **all-no-eager** cells (ctx × spec × util) with vLLM
+default ``max_num_seqs`` to see which combinations boot without extra flags.
 
 Without ``--enforce-eager``, vLLM may enable CUDA graph capture; on Qwen3.5 + DFlash the
 engine then needs enough **Mamba cache** slots for ``max_num_seqs`` (default 256). At
@@ -242,6 +245,37 @@ def factorial_grid() -> list[VllmDflashConfigs]:
     return out
 
 
+def no_eager_matrix_grid() -> list[VllmDflashConfigs]:
+    """No ``--enforce-eager``; ``max_num_seqs`` left at vLLM default (typically 256).
+
+    Seven user-specified cells; ``max_num_seqs`` is unset (vLLM default). Rows at util
+    0.82 may crash with ``max_num_seqs exceeds ... Mamba cache blocks`` before HTTP ready.
+    """
+
+    def ne(
+        name: str, mlen: int, spec: int, util: float
+    ) -> VllmDflashConfigs:
+        return VllmDflashConfigs(
+            name=name,
+            enforce_eager=False,
+            max_model_len=mlen,
+            max_num_batched_tokens=mlen,
+            num_speculative_tokens=spec,
+            gpu_memory_utilization=util,
+            max_num_seqs=None,
+        )
+
+    return [
+        ne("ne_8192_spec15_util088", 8192, 15, 0.88),
+        ne("ne_4096_spec15_util088", 4096, 15, 0.88),
+        ne("ne_8192_spec8_util088", 8192, 8, 0.88),
+        ne("ne_8192_spec15_util082", 8192, 15, 0.82),
+        ne("ne_4096_spec8_util088", 4096, 8, 0.88),
+        ne("ne_4096_spec15_util082", 4096, 15, 0.82),
+        ne("ne_8192_spec8_util082", 8192, 8, 0.82),
+    ]
+
+
 def _row_dict(
     cfg: VllmDflashConfigs,
     report: dict[str, Any] | None,
@@ -347,7 +381,11 @@ def run_one(
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Sweep vLLM DFlash+AWQ flags and run bench_translate_nvsmi.")
-    p.add_argument("--grid", choices=("default", "factorial"), default="default")
+    p.add_argument(
+        "--grid",
+        choices=("default", "factorial", "no_eager_matrix"),
+        default="default",
+    )
     p.add_argument("--port", type=int, default=8000)
     p.add_argument(
         "--bind-host",
@@ -377,8 +415,10 @@ def main() -> int:
 
     if args.grid == "default":
         grids: Sequence[VllmDflashConfigs] = default_grid()
-    else:
+    elif args.grid == "factorial":
         grids = factorial_grid()
+    else:
+        grids = no_eager_matrix_grid()
 
     bench_mod = _load_bench_module()
     dry_gpu = not args.nvsmi
