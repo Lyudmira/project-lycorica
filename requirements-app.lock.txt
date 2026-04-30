@@ -1,3 +1,7 @@
+# =============================================================================
+# WARNING: Do NOT `uv pip sync` this file into `.venv-dflash` — it only lists a
+# small app subset and will uninstall vLLM/PyTorch. Canonical: requirements-dflash.lock.txt
+# =============================================================================
 annotated-doc==0.0.4
 annotated-types==0.7.0
 anyio==4.13.0

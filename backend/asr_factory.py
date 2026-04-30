@@ -16,9 +16,10 @@ def create_asr_engine():
             import qwen_asr  # noqa: F401
         except ImportError as exc:
             raise ImportError(
-                "ASR_ENGINE=qwen3 requires the `qwen-asr` package. "
-                "Use `.venv-asr` (see `scripts/bootstrap_asr_venv.sh`) or "
-                "`./.venv-asr/bin/python -m uvicorn …`."
+                "ASR_ENGINE=qwen3 requires `qwen-asr`, which pins `transformers` versions "
+                "incompatible with this repo's vLLM stack in `.venv-dflash`. "
+                "Use ASR_ENGINE=fake for the test bench, or run ASR via a separate vLLM "
+                "process / HTTP client (not wired here)."
             ) from exc
         from backend.qwen3_asr_engine import Qwen3ASRChunkEngine
 

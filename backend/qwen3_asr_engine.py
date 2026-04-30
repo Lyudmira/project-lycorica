@@ -1,6 +1,10 @@
 """
 Streaming-shaped ASR using official ``qwen-asr`` (transformers backend).
 
+Not used in the default **single `.venv-dflash`** workflow: installing ``qwen-asr``
+conflicts with this repository's **vLLM** ``transformers`` pins. Kept as reference
+if you run a **separate** interpreter or upstream changes alignment.
+
 This is a test-bench adapter: partials re-transcribe a trailing audio window on a
 fixed audio-timeline cadence; ``finish`` runs one full-buffer pass and emits
 ``stable=True``. For true token streaming, use the upstream vLLM streaming demo

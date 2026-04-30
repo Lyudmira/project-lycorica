@@ -4,7 +4,7 @@ Acceptance for plan Step 2 + Step 3 (protocol + frontend contract).
 Expects uvicorn listening; hits /ws/session with start_fake, then ping.
 
 Example:
-  uv run / .venv-app/bin/python -m uvicorn backend.main:app --port 8080 &
+  .venv-dflash/bin/python -m uvicorn backend.main:app --port 8080 &
   python scripts/smoke_step2_ws.py --port 8080
 """
 

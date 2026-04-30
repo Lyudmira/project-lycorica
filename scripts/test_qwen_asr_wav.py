@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline smoke: transcribe one WAV via qwen-asr (transformers). Run with .venv-asr."""
+"""Offline ASR experiment using `qwen-asr` (not installable alongside this repo's vLLM pins)."""
 
 from __future__ import annotations
 
