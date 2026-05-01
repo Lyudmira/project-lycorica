@@ -1,11 +1,9 @@
-# Reproduce baseline environment (**required** lockfile — `requirements-dflash.lock.txt`)
-
-Snapshot & tuning notes: **`MACHINE_SNAPSHOT.txt`**.
+# Environment (**`.venv-dflash`**, lockfile `requirements-dflash.lock.txt`)
 
 The repo uses **one** Python virtualenv (**.venv-dflash**) for:
 
 - **`vllm serve`** — **translation** (Qwen3.5 AWQ + **DFlash**, port **8000**) and/or **ASR** (**Qwen3-ASR**, default port **8001** via **`scripts/run_vllm_qwen3_asr.sh`**)
-- **FastAPI / uvicorn** demo UI (port **8080**, **`scripts/run_dev.sh`**)
+- **FastAPI / uvicorn** demo UI (**`scripts/run_dev.sh`**, default port **8082**; override with **`PORT`**)
 
 Everything is pinned in **`requirements-dflash.lock.txt`** (`vllm[audio]` stack for **Qwen3-ASR** per upstream recipes). **`requirements-app.lock.txt`** is **not** for syncing into `.venv-dflash` (see §7).
 
@@ -13,7 +11,7 @@ Everything is pinned in **`requirements-dflash.lock.txt`** (`vllm[audio]` stack 
 |------|---------|
 | `.venv-dflash` | **All** Python: app + **vLLM** + **PyTorch cu130** + audio extras |
 
-Install **`uv`** if needed (**`uv 0.11.1`** in **`MACHINE_SNAPSHOT.txt`**).
+Install **`uv`** if needed (any recent **`uv`** that supports `uv pip sync` is fine).
 
 ---
 
@@ -56,7 +54,7 @@ uv pip freeze --python .venv-dflash/bin/python \
   | grep -v '^Using Python' > requirements-dflash.lock.txt
 ```
 
-**Python:** **`MACHINE_SNAPSHOT.txt`** documents **3.12.3** for the current freeze; **3.11** may still work but is not what this lock was generated from.
+**Python:** use **3.12** to match the lock; **3.11** may work but is untested against this file.
 
 ---
 
@@ -91,14 +89,14 @@ Wire clients (e.g. FastAPI) to **`VLLM_ASR_PORT`**; keep translation on **8000**
 
 ```bash
 bash scripts/run_dev.sh
-# → http://0.0.0.0:8080
+# → http://0.0.0.0:8082 (or PORT if set)
 ```
 
 ---
 
 ## 5. In-process `qwen-asr` PyPI package — **not used**
 
-The **`qwen-asr`** library pins **`transformers`** versions incompatible with **vLLM** here. ASR is expected via **`vllm serve Qwen/Qwen3-ASR-1.7B`** (see §3). **`backend/qwen3_asr_engine.py`** remains as **unused** reference code. **`ASR_ENGINE=fake`** is the bundled replay default until HTTP ASR is wired into **`backend/main.py`**.
+The **`qwen-asr`** library pins **`transformers`** versions incompatible with **vLLM** here. ASR for real workloads is via **`vllm serve Qwen/Qwen3-ASR-1.7B`** (see §3) and the OpenAI-compatible HTTP API. **`backend/qwen3_asr_engine.py`** remains **unused** reference code. **`ASR_ENGINE=fake`** still applies to **local WAV replay** helpers; the **file / media pipeline** in **`backend/main.py`** calls HTTP ASR on **`VLLM_ASR_OPENAI_BASE`** (default **8001**).
 
 ---
 
@@ -115,7 +113,7 @@ Caches default to **`~/.cache/huggingface`** (or **`HF_HOME`** if set).
 ## 7. When “same lock” refuses to install
 
 1. **Retired `vllm` nightly wheel**: use §**1b** bootstrap, then re-freeze (§**8**).
-2. **Driver too old**: **590.x / CUDA 13.1** tier baseline; older drivers may refuse **`+cu130`** wheels.
+2. **Driver too old / wrong user‑space CUDA**: **`+cu130`** PyTorch builds need a recent enough NVIDIA stack; upgrade the driver if installs fail.
 3. **Python drift**: recreate **`.venv-dflash`** at **3.12** (or regenerate the lock from your chosen Python).
 
 ---

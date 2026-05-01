@@ -1,6 +1,6 @@
 # Baseline benchmark logs (committed)
 
-Plain-text snapshots from **`bench_translate_nvsmi.py`** / **`scripts/repro_issue_translate_bench.sh`** on the reference machine (**see ../../MACHINE_SNAPSHOT.txt**).
+Plain-text outputs from **`bench_translate_nvsmi.py`** / **`scripts/repro_issue_translate_bench.sh`** (machine-specific; for comparison only).
 
 **Important:** Repo root **`logs/`** is gitignored. **Versioned artefacts live here**, not under **`logs/`**.
 
