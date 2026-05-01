@@ -1,5 +1,15 @@
 # Environment (**`.venv-dflash`**, lockfile `requirements-dflash.lock.txt`)
 
+## Conda bootstrap (fresh machine)
+
+```bash
+bash install.sh
+```
+
+Installs Miniconda to **`$HOME/miniconda3`** (override **`MINICONDA_DIR`**) if `conda` is missing; creates/updates env **`lycorica`** from **`environment.yml`** (`conda-forge`: Python 3.12, **ffmpeg**, **uv**); then runs **`uv pip sync requirements-dflash.lock.txt`** with the same nightly vLLM + **cu130** index URLs as §1. By default symlinks **`.venv-dflash` → `$MINICONDA_DIR/envs/lycorica`** so existing **`scripts/*.sh`** keep working; set **`LINK_VENV_DFLASH=0`** to skip.
+
+---
+
 The repo uses **one** Python virtualenv (**.venv-dflash**) for:
 
 - **`vllm serve`** — **translation** (Qwen3.5 AWQ + **DFlash**, port **8000**) and/or **ASR** (**Qwen3-ASR**, default port **8001** via **`scripts/run_vllm_qwen3_asr.sh`**)

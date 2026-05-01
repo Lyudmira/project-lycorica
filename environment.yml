@@ -1,0 +1,10 @@
+# Conda layer only: interpreters and OS-ish deps. Python packages come from
+# requirements-dflash.lock.txt via install.sh (uv pip sync + vLLM/cu130 indexes).
+name: lycorica
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.*
+  - pip
+  - ffmpeg
+  - uv>=0.11.1

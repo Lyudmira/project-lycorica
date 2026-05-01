@@ -1,6 +1,6 @@
 # silent-terminal-demo (Project Lycorica test bench)
 
-Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`**, **`requirements-dflash.lock.txt`**, **`requirements-dflash.txt`**. (`requirements-app.lock.txt` is legacy — **do not** sync it into **`.venv-dflash`**.) Benchmark artefacts: **`records/benchmark_3080ti/`**.
+Operational notes & environment setup: **`note.md`**, **`SETUP_ENVS.md`**, **`install.sh`** + **`environment.yml`** (Miniconda bootstrap), **`requirements-dflash.lock.txt`**, **`requirements-dflash.txt`**. (`requirements-app.lock.txt` is legacy — **do not** sync it into **`.venv-dflash`**.) Benchmark artefacts: **`records/benchmark_3080ti/`**.
 
 Thin **FastAPI** backend plus **static frontend** for a real-time pipeline test bench: **WebSocket fake stream** → **WAV replay** → **ASR** (**`FakeASR`** in-process; real ASR shape = second **`vllm serve`** for **Qwen3-ASR**, **`scripts/run_vllm_qwen3_asr.sh`**, over HTTP — see **`SETUP_ENVS.md`**) → **`vllm` translation** (**Qwen3.5 AWQ + DFlash** on **8000**) → **translation**. Draft speculative UI is still placeholder on the full chain.
 
@@ -17,6 +17,8 @@ Thin **FastAPI** backend plus **static frontend** for a real-time pipeline test 
 | `backend/qwen3_asr_engine.py` | **Unused** reference: in-process **`qwen-asr`** (superseded by **`vllm serve` ASR**) |
 | `backend/asr_factory.py` | **`ASR_ENGINE`** dispatch (`fake` / `qwen3`) |
 | `frontend/index.html` | UI and WebSocket client |
+| `install.sh` | Miniconda (if needed) + **`environment.yml`** + **`uv pip sync`** lock |
+| `environment.yml` | Conda layer: Python 3.12, **ffmpeg**, **uv** (`conda-forge`) |
 | `scripts/run_dev.sh` | Uvicorn for the app (default **port 8082**, `PORT` env) |
 | `scripts/run_vllm_dflash.sh` | BF16 `Qwen/Qwen3.5-4B` + DFlash drafter on **port 8000** |
 | `scripts/run_vllm_dflash_awq.sh` | `QuantTrio/Qwen3.5-4B-AWQ` + same DFlash draft (tighter VRAM) |
@@ -33,7 +35,9 @@ The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1` for translation
 
 ## Quick start (conceptual)
 
-Create **`.venv-dflash`** and **`uv pip sync`** **`requirements-dflash.lock.txt`** with **nightly vLLM + cu130** indexes (or bootstrap per **`SETUP_ENVS.md`** if the `vllm` line in the lock no longer resolves). The lock is a **best-effort pin**, not a guarantee that wheels stay available forever.
+**Fresh machine (conda):** `bash install.sh` — see **`SETUP_ENVS.md`** (Miniconda → **`environment.yml`** → same **`uv pip sync`** as below).
+
+**Manual venv:** create **`.venv-dflash`** and **`uv pip sync`** **`requirements-dflash.lock.txt`** with **nightly vLLM + cu130** indexes (or bootstrap per **`SETUP_ENVS.md`** if the `vllm` line in the lock no longer resolves). The lock is a **best-effort pin**, not a guarantee that wheels stay available forever.
 
 Then:
 
