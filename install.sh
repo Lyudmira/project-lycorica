@@ -6,7 +6,7 @@
 #   bash install.sh
 # Env:
 #   MINICONDA_DIR   install location (default: $HOME/miniconda3)
-#   CONDA_ENV_NAME  env name (default: lycorica); must match environment.yml "name"
+#   CONDA_ENV_NAME  conda env name (default: lycorica)
 #   LINK_VENV_DFLASH if 1 (default), symlink .venv-dflash -> that conda env for existing scripts
 
 set -euo pipefail
@@ -76,7 +76,7 @@ create_or_update_env() {
     conda env update -n "$ENV_NAME" -f "$ROOT/environment.yml" --prune
   else
     echo "Creating conda env $ENV_NAME from environment.yml"
-    conda env create -f "$ROOT/environment.yml"
+    conda env create -n "$ENV_NAME" -f "$ROOT/environment.yml"
   fi
 }
 

@@ -1,6 +1,6 @@
 # Conda layer only: interpreters and OS-ish deps. Python packages come from
 # requirements-dflash.lock.txt via install.sh (uv pip sync + vLLM/cu130 indexes).
-name: lycorica
+# Env name: install.sh runs `conda env create|update -n "$CONDA_ENV_NAME" -f ...` (default: lycorica).
 channels:
   - conda-forge
 dependencies:
