@@ -1,0 +1,185 @@
+
+=== [cuda:0 :8000] ne_8192_spec15_util088 (cell 1/7) ===
+
+=== [cuda:1 :8001] ne_4096_spec15_util088 (cell 2/7) ===
+patch: upstream qwen3_dflash already aligns fc dtype; skipping
+patch: upstream qwen3_dflash already aligns fc dtype; skipping
+[cuda:0] wall=0.9563 ttft=0.0676 tok_s_e2e=107.71 tok_s_decode=115.90
+
+=== [cuda:0 :8000] ne_8192_spec8_util088 (cell 3/7) ===
+[cuda:1] wall=0.9573 ttft=0.0673 tok_s_e2e=107.59 tok_s_decode=115.72
+
+=== [cuda:1 :8001] ne_8192_spec15_util082 (cell 4/7) ===
+patch: upstream qwen3_dflash already aligns fc dtype; skipping
+patch: upstream qwen3_dflash already aligns fc dtype; skipping
+[cuda:0] wall=1.0760 ttft=0.0678 tok_s_e2e=95.73 tok_s_decode=102.16
+
+=== [cuda:0 :8000] ne_4096_spec8_util088 (cell 5/7) ===
+patch: upstream qwen3_dflash already aligns fc dtype; skipping
+[cuda:0] wall=1.0785 ttft=0.0686 tok_s_e2e=95.50 tok_s_decode=101.99
+
+=== [cuda:0 :8000] ne_8192_spec8_util082 (cell 7/7) ===
+patch: upstream qwen3_dflash already aligns fc dtype; skipping
+[cuda:0] wall=1.0808 ttft=0.0678 tok_s_e2e=95.30 tok_s_decode=101.68
+ERROR [cuda:1] ne_8192_spec15_util082: vLLM exited before ready (exit 1). Log: records/benchmark_5080_single/no_eager_matrix_logs/vllm_sweep_ne_8192_spec15_util082.log
+--- tail ---
+del_executor = executor_class(vllm_config)
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     return func(*args, **kwargs)
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/executor/abstract.py", line 109, in __init__
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     self._init_executor()
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/executor/uniproc_executor.py", line 47, in _init_executor
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     self.driver_worker.init_device()
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/worker/worker_base.py", line 317, in init_device
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     self.worker.init_device()  # type: ignore
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     return func(*args, **kwargs)
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/worker/gpu_worker.py", line 263, in init_device
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     init_worker_distributed_environment(
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/worker/gpu_worker.py", line 1048, in init_worker_distributed_environment
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     init_distributed_environment(
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/distributed/parallel_state.py", line 1424, in init_distributed_environment
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     torch.distributed.init_process_group(
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/c10d_logger.py", line 83, in wrapper
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     return func(*args, **kwargs)
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/c10d_logger.py", line 97, in wrapper
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     func_return = func(*args, **kwargs)
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]                   ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/distributed_c10d.py", line 1831, in init_process_group
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     store, rank, world_size = next(rendezvous_iterator)
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/rendezvous.py", line 232, in _tcp_rendezvous_handler
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     store = _create_c10d_store(
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]             ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/rendezvous.py", line 199, in _create_c10d_store
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]     return TCPStore(
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136]            ^^^^^^^^^
+(EngineCore pid=146796) ERROR 04-30 02:21:17 [core.py:1136] torch.distributed.DistNetworkError: The server socket has failed to listen on any local network address. port: 37353, useIpv6: false, code: -98, name: EADDRINUSE, message: address already in use
+(EngineCore pid=146796) Process EngineCore:
+(EngineCore pid=146796) Traceback (most recent call last):
+(EngineCore pid=146796)   File "/usr/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+(EngineCore pid=146796)     self.run()
+(EngineCore pid=146796)   File "/usr/lib/python3.12/multiprocessing/process.py", line 108, in run
+(EngineCore pid=146796)     self._target(*self._args, **self._kwargs)
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1140, in run_engine_core
+(EngineCore pid=146796)     raise e
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 1110, in run_engine_core
+(EngineCore pid=146796)     engine_core = EngineCoreProc(*args, engine_index=dp_rank, **kwargs)
+(EngineCore pid=146796)                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=146796)     return func(*args, **kwargs)
+(EngineCore pid=146796)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 876, in __init__
+(EngineCore pid=146796)     super().__init__(
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/core.py", line 118, in __init__
+(EngineCore pid=146796)     self.model_executor = executor_class(vllm_config)
+(EngineCore pid=146796)                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=146796)     return func(*args, **kwargs)
+(EngineCore pid=146796)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/executor/abstract.py", line 109, in __init__
+(EngineCore pid=146796)     self._init_executor()
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/executor/uniproc_executor.py", line 47, in _init_executor
+(EngineCore pid=146796)     self.driver_worker.init_device()
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/worker/worker_base.py", line 317, in init_device
+(EngineCore pid=146796)     self.worker.init_device()  # type: ignore
+(EngineCore pid=146796)     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=146796)     return func(*args, **kwargs)
+(EngineCore pid=146796)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/worker/gpu_worker.py", line 263, in init_device
+(EngineCore pid=146796)     init_worker_distributed_environment(
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/worker/gpu_worker.py", line 1048, in init_worker_distributed_environment
+(EngineCore pid=146796)     init_distributed_environment(
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/distributed/parallel_state.py", line 1424, in init_distributed_environment
+(EngineCore pid=146796)     torch.distributed.init_process_group(
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/c10d_logger.py", line 83, in wrapper
+(EngineCore pid=146796)     return func(*args, **kwargs)
+(EngineCore pid=146796)            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/c10d_logger.py", line 97, in wrapper
+(EngineCore pid=146796)     func_return = func(*args, **kwargs)
+(EngineCore pid=146796)                   ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/distributed_c10d.py", line 1831, in init_process_group
+(EngineCore pid=146796)     store, rank, world_size = next(rendezvous_iterator)
+(EngineCore pid=146796)                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/rendezvous.py", line 232, in _tcp_rendezvous_handler
+(EngineCore pid=146796)     store = _create_c10d_store(
+(EngineCore pid=146796)             ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=146796)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/torch/distributed/rendezvous.py", line 199, in _create_c10d_store
+(EngineCore pid=146796)     return TCPStore(
+(EngineCore pid=146796)            ^^^^^^^^^
+(EngineCore pid=146796) torch.distributed.DistNetworkError: The server socket has failed to listen on any local network address. port: 37353, useIpv6: false, code: -98, name: EADDRINUSE, message: address already in use
+(APIServer pid=146169) Traceback (most recent call last):
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/bin/vllm", line 6, in <module>
+(APIServer pid=146169)     sys.exit(main())
+(APIServer pid=146169)              ^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/entrypoints/cli/main.py", line 92, in main
+(APIServer pid=146169)     args.dispatch_function(args)
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/entrypoints/cli/serve.py", line 122, in cmd
+(APIServer pid=146169)     uvloop.run(run_server(args))
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/uvloop/__init__.py", line 96, in run
+(APIServer pid=146169)     return __asyncio.run(
+(APIServer pid=146169)            ^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+(APIServer pid=146169)     return runner.run(main)
+(APIServer pid=146169)            ^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+(APIServer pid=146169)     return self._loop.run_until_complete(task)
+(APIServer pid=146169)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+(APIServer pid=146169)     return await main
+(APIServer pid=146169)            ^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 678, in run_server
+(APIServer pid=146169)     await run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 692, in run_server_worker
+(APIServer pid=146169)     async with build_async_engine_client(
+(APIServer pid=146169)   File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=146169)     return await anext(self.gen)
+(APIServer pid=146169)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 100, in build_async_engine_client
+(APIServer pid=146169)     async with build_async_engine_client_from_engine_args(
+(APIServer pid=146169)   File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=146169)     return await anext(self.gen)
+(APIServer pid=146169)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/entrypoints/openai/api_server.py", line 136, in build_async_engine_client_from_engine_args
+(APIServer pid=146169)     async_llm = AsyncLLM.from_vllm_config(
+(APIServer pid=146169)                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py", line 217, in from_vllm_config
+(APIServer pid=146169)     return cls(
+(APIServer pid=146169)            ^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py", line 146, in __init__
+(APIServer pid=146169)     self.engine_core = EngineCoreClient.make_async_mp_client(
+(APIServer pid=146169)                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(APIServer pid=146169)     return func(*args, **kwargs)
+(APIServer pid=146169)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 130, in make_async_mp_client
+(APIServer pid=146169)     return AsyncMPClient(*client_args)
+(APIServer pid=146169)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(APIServer pid=146169)     return func(*args, **kwargs)
+(APIServer pid=146169)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 900, in __init__
+(APIServer pid=146169)     super().__init__(
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/core_client.py", line 535, in __init__
+(APIServer pid=146169)     with launch_core_engines(
+(APIServer pid=146169)   File "/usr/lib/python3.12/contextlib.py", line 144, in __exit__
+(APIServer pid=146169)     next(self.gen)
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1119, in launch_core_engines
+(APIServer pid=146169)     wait_for_engine_startup(
+(APIServer pid=146169)   File "/workspace/project-lycorica/.venv-dflash/lib/python3.12/site-packages/vllm/v1/engine/utils.py", line 1178, in wait_for_engine_startup
+(APIServer pid=146169)     raise RuntimeError(
+(APIServer pid=146169) RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+
+
+=== [cuda:1 :8001] ne_4096_spec15_util082 (cell 6/7) ===
+patch: upstream qwen3_dflash already aligns fc dtype; skipping
+[cuda:1] wall=0.9648 ttft=0.0664 tok_s_e2e=106.76 tok_s_decode=114.65
+
+Wrote records/benchmark_5080_single/no_eager_matrix_logs/results.csv
