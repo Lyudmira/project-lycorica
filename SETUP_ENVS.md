@@ -6,7 +6,7 @@
 bash install.sh
 ```
 
-Installs Miniconda to **`$HOME/miniconda3`** (override **`MINICONDA_DIR`**) if `conda` is missing; creates/updates env **`lycorica`** from **`environment.yml`** (`conda-forge`: Python 3.12, **ffmpeg**, **uv**); then runs **`uv pip sync requirements-dflash.lock.txt`** with the same nightly vLLM + **cu130** index URLs as §1. By default symlinks **`.venv-dflash` → `$MINICONDA_DIR/envs/lycorica`** so existing **`scripts/*.sh`** keep working; set **`LINK_VENV_DFLASH=0`** to skip.
+Installs Miniconda to **`$HOME/miniconda3`** (override **`MINICONDA_DIR`**) if `conda` is missing; creates/updates env **`lycorica`** from **`environment.yml`** (`conda-forge`: Python 3.12, **ffmpeg**, **uv**); then runs **`uv pip sync requirements-dflash.lock.txt`** with the same nightly vLLM + **cu130** index URLs as §1. By default symlinks **`.venv-dflash` → `$MINICONDA_DIR/envs/lycorica`** so existing **`scripts/*.sh`** keep working; set **`LINK_VENV_DFLASH=0`** to skip. **Runtime:** `bash scripts/run_stack.sh` starts translation + ASR + web (see **`README.md`**).
 
 ---
 

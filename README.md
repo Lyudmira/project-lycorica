@@ -19,6 +19,7 @@ Thin **FastAPI** backend plus **static frontend** for a real-time pipeline test 
 | `frontend/index.html` | UI and WebSocket client |
 | `install.sh` | Miniconda (if needed) + **`environment.yml`** + **`uv pip sync`** lock |
 | `environment.yml` | Conda layer: Python 3.12, **ffmpeg**, **uv** (`conda-forge`) |
+| `scripts/run_stack.sh` | **All-in-one:** AWQ+DFlash (:8000) + Qwen3-ASR (:8001) + **`run_dev.sh`** (:8082) |
 | `scripts/run_dev.sh` | Uvicorn for the app (default **port 8082**, `PORT` env) |
 | `scripts/run_vllm_dflash.sh` | BF16 `Qwen/Qwen3.5-4B` + DFlash drafter on **port 8000** |
 | `scripts/run_vllm_dflash_awq.sh` | `QuantTrio/Qwen3.5-4B-AWQ` + same DFlash draft (tighter VRAM) |
@@ -37,12 +38,14 @@ The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1` for translation
 
 **Fresh machine (conda):** `bash install.sh` — see **`SETUP_ENVS.md`** (Miniconda → **`environment.yml`** → same **`uv pip sync`** as below).
 
+**One command (2× GPU recommended):** from repo root, `bash scripts/run_stack.sh` — starts translation vLLM (:8000), ASR vLLM (:8001), then the web app (:8082). Logs under **`logs/stack/`**. Stop with Ctrl+C (tears down both vLLM workers). Override GPUs: **`STACK_TRL_CUDA`**, **`STACK_ASR_CUDA`**.
+
 **Manual venv:** create **`.venv-dflash`** and **`uv pip sync`** **`requirements-dflash.lock.txt`** with **nightly vLLM + cu130** indexes (or bootstrap per **`SETUP_ENVS.md`** if the `vllm` line in the lock no longer resolves). The lock is a **best-effort pin**, not a guarantee that wheels stay available forever.
 
-Then:
+Then (separate terminals **or** `bash scripts/run_stack.sh` for all-in-one):
 
 ```bash
-# Terminal A — API + static UI
+# Terminal A — API + static UI only (if you started vLLM separately)
 bash scripts/run_dev.sh
 # → http://0.0.0.0:8082 (or $PORT)
 
