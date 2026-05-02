@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Qwen3.5-4B AWQ (community) + z-lab DFlash drafter — empirically loads on vLLM 0.20.x nightly.
+# Qwen3.5-4B AWQ (community) + z-lab DFlash drafter — targets vLLM 0.20.x (PyPI release stack).
 # Main weights: AWQ 4-bit (Marlin); draft: BF16 z-lab/Qwen3.5-4B-DFlash (unchanged from model card).
 #
 #   CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh

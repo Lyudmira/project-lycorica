@@ -6,7 +6,7 @@
 bash install.sh
 ```
 
-Installs Miniconda to **`$HOME/miniconda3`** (override **`MINICONDA_DIR`**) if `conda` is missing; creates/updates env **`lycorica`** from **`environment.yml`** (`conda-forge`: Python 3.12, **ffmpeg**, **uv**); then runs **`uv pip sync requirements-dflash.lock.txt`** with the same nightly vLLM + **cu130** index URLs as §1. By default symlinks **`.venv-dflash` → `$MINICONDA_DIR/envs/lycorica`** so existing **`scripts/*.sh`** keep working; set **`LINK_VENV_DFLASH=0`** to skip. **Runtime:** `bash scripts/run_stack.sh` starts translation + ASR + web (see **`README.md`**).
+Installs Miniconda to **`$HOME/miniconda3`** (override **`MINICONDA_DIR`**) if `conda` is missing; creates/updates env **`lycorica`** from **`environment.yml`** (`conda-forge`: Python 3.12, **ffmpeg**, **uv**); then runs **`uv pip sync requirements-dflash.lock.txt`** with the **PyPI + PyTorch cu130** index URLs from §**1a** (release **`vllm`** from PyPI; CUDA **PyTorch** wheels from the cu130 index). By default symlinks **`.venv-dflash` → `$MINICONDA_DIR/envs/lycorica`** so existing **`scripts/*.sh`** keep working; set **`LINK_VENV_DFLASH=0`** to skip. **Runtime:** `bash scripts/run_stack.sh` starts translation + ASR + web (see **`README.md`**).
 
 ---
 
@@ -27,7 +27,7 @@ Install **`uv`** if needed (any recent **`uv`** that supports `uv pip sync` is f
 
 ## 1. Create or refresh `.venv-dflash`
 
-Nightly **`vllm`** wheels **expire**; if **`uv pip sync requirements-dflash.lock.txt`** fails on the **`vllm==…+g…`** line, use **bootstrap** first, then **re-freeze**.
+If **`uv pip sync requirements-dflash.lock.txt`** fails (**`vllm`** / **`torch`** pins removed from PyPI/cu130 mirrors, or version skew), use **bootstrap** (§**1b**) first, then **re-freeze** (§**8**).
 
 ### 1a. Preferred: sync from the lock (when wheels still match)
 
@@ -36,26 +36,26 @@ UV_PYTHON=python3.12 uv venv --python 3.12 .venv-dflash
 
 uv pip sync requirements-dflash.lock.txt \
   --python .venv-dflash/bin/python \
-  --extra-index-url https://wheels.vllm.ai/nightly \
   --extra-index-url https://download.pytorch.org/whl/cu130 \
   --extra-index-url https://pypi.org/simple \
   --index-strategy unsafe-best-match
 ```
 
-Always pass **`https://wheels.vllm.ai/nightly`** when the lock contains a **pre-release / dev** `vllm` build.
+**`vllm`** resolves from **PyPI**; **`torch*+cu130`** packages need the **cu130** extra index above.
 
-### 1b. Bootstrap (when sync cannot resolve `vllm`)
+### 1b. Bootstrap (when sync cannot resolve `vllm` or `torch`)
 
 ```bash
 UV_PYTHON=python3.12 uv venv --python 3.12 .venv-dflash
 
-uv pip install "vllm[audio]" --prerelease allow \
+uv pip install "vllm[audio]" \
   --python .venv-dflash/bin/python \
-  --extra-index-url https://wheels.vllm.ai/nightly \
   --extra-index-url https://download.pytorch.org/whl/cu130 \
   --extra-index-url https://pypi.org/simple \
   --index-strategy unsafe-best-match
 ```
+
+If you deliberately track a **pre-release** `vllm` wheel, add **`--prerelease allow`** (and any extra index URLs upstream documents for that build).
 
 Then install any demo-only pins missing from your tree (compare with the lock), and **maintainers** run:
 
@@ -122,7 +122,7 @@ Caches default to **`~/.cache/huggingface`** (or **`HF_HOME`** if set).
 
 ## 7. When “same lock” refuses to install
 
-1. **Retired `vllm` nightly wheel**: use §**1b** bootstrap, then re-freeze (§**8**).
+1. **Stale `vllm` / PyTorch pins**: use §**1b** bootstrap, then re-freeze (§**8**).
 2. **Driver too old / wrong user‑space CUDA**: **`+cu130`** PyTorch builds need a recent enough NVIDIA stack; upgrade the driver if installs fail.
 3. **Python drift**: recreate **`.venv-dflash`** at **3.12** (or regenerate the lock from your chosen Python).
 

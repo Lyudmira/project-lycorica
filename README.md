@@ -40,7 +40,7 @@ The app’s OpenAI client defaults to `http://127.0.0.1:8000/v1` for translation
 
 **One command (2× GPU recommended):** from repo root, `bash scripts/run_stack.sh` — starts translation vLLM (:8000), ASR vLLM (:8001), then the web app (:8082). Logs under **`logs/stack/`**. Stop with Ctrl+C (tears down both vLLM workers). Override GPUs: **`STACK_TRL_CUDA`**, **`STACK_ASR_CUDA`**.
 
-**Manual venv:** create **`.venv-dflash`** and **`uv pip sync`** **`requirements-dflash.lock.txt`** with **nightly vLLM + cu130** indexes (or bootstrap per **`SETUP_ENVS.md`** if the `vllm` line in the lock no longer resolves). The lock is a **best-effort pin**, not a guarantee that wheels stay available forever.
+**Manual venv:** create **`.venv-dflash`** and **`uv pip sync`** **`requirements-dflash.lock.txt`** with **PyPI + PyTorch cu130** extra indexes (**`install.sh`** wires the same flags). If the lock goes stale, **`SETUP_ENVS.md`** §**1b** bootstraps **`vllm[audio]`**, then maintainers can re-freeze. The lock remains a **best-effort pin**.
 
 Then (separate terminals **or** `bash scripts/run_stack.sh` for all-in-one):
 

@@ -89,10 +89,9 @@ sync_python_lock() {
   [[ -x "$py" ]] || die "missing interpreter: $py"
   [[ -x "$uvbin" ]] || die "missing uv in conda env $ENV_NAME; check environment.yml"
 
-  echo "Syncing requirements-dflash.lock.txt (vLLM nightly + PyTorch cu130)"
+  echo "Syncing requirements-dflash.lock.txt (PyPI release vLLM + PyTorch cu130)"
   "$uvbin" pip sync "$ROOT/requirements-dflash.lock.txt" \
     --python "$py" \
-    --extra-index-url https://wheels.vllm.ai/nightly \
     --extra-index-url https://download.pytorch.org/whl/cu130 \
     --extra-index-url https://pypi.org/simple \
     --index-strategy unsafe-best-match

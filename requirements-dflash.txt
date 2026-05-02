@@ -4,4 +4,4 @@
 #   - Qwen3.5 AWQ + DFlash (scripts/run_vllm_dflash_awq.sh) — translation
 #   - Qwen3-ASR (scripts/run_vllm_qwen3_asr.sh) — speech; needs vllm[audio] / lock equivalents
 #
-# Install: see SETUP_ENVS.md §1 (sync + nightly + cu130 indexes).
+# Install: see SETUP_ENVS.md §1 (uv pip sync lock + PyTorch cu130 extra index; vLLM from PyPI releases).
