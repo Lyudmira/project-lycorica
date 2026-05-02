@@ -70,6 +70,13 @@ setup_conda() {
   source "$MINICONDA_DIR/etc/profile.d/conda.sh"
 }
 
+accept_conda_tos() {
+  # Prevents CondaToSNonInteractiveError on fresh Miniconda when solver pulls defaults / r channels.
+  echo "Ensuring Anaconda conda channel Terms of Service are accepted (non-interactive safe)"
+  conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+  conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+}
+
 create_or_update_env() {
   # Use -p so the env lands under MINICONDA_DIR/envs/$ENV_NAME regardless of global
   # conda envs_dirs (e.g. a user ~/.condarc may prefer /venv and break install.sh paths).
@@ -111,6 +118,7 @@ link_venv_dflash() {
 
 ensure_miniconda
 setup_conda
+accept_conda_tos
 create_or_update_env
 sync_python_lock
 link_venv_dflash

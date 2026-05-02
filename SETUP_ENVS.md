@@ -6,7 +6,7 @@
 bash install.sh
 ```
 
-Installs Miniconda to **`$HOME/miniconda3`** (override **`MINICONDA_DIR`**) if `conda` is missing; creates/updates env **`lycorica`** from **`environment.yml`** (`conda-forge`: Python 3.12, **ffmpeg**, **uv**); then runs **`uv pip sync requirements-dflash.lock.txt`** with the **PyPI + PyTorch cu130** index URLs from §**1a** (release **`vllm`** from PyPI; CUDA **PyTorch** wheels from the cu130 index). By default symlinks **`.venv-dflash` → `$MINICONDA_DIR/envs/lycorica`** so existing **`scripts/*.sh`** keep working; set **`LINK_VENV_DFLASH=0`** to skip. **Runtime:** `bash scripts/run_stack.sh` starts translation + ASR + web (see **`README.md`**).
+Installs Miniconda to **`$HOME/miniconda3`** (override **`MINICONDA_DIR`**) if `conda` is missing; **`install.sh`** accepts the **Anaconda `defaults`/`r`** channel Terms of Service non‑interactively (see **`conda tos accept`** calls there) so fresh machines do not abort with **`CondaToSNonInteractiveError`**; creates/updates env **`lycorica`** from **`environment.yml`** (`conda-forge`: Python 3.12, **ffmpeg**, **uv**); then runs **`uv pip sync requirements-dflash.lock.txt`** with the **PyPI + PyTorch cu130** index URLs from §**1a** (release **`vllm`** from PyPI; CUDA **PyTorch** wheels from the cu130 index). By default symlinks **`.venv-dflash` → `$MINICONDA_DIR/envs/lycorica`** so existing **`scripts/*.sh`** keep working; set **`LINK_VENV_DFLASH=0`** to skip. **Runtime:** `bash scripts/run_stack.sh` starts translation + ASR + web (see **`README.md`**).
 
 ---
 
