@@ -14,13 +14,18 @@ PORT="${VLLM_PORT:-8000}"
 
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 
-MAX_MODEL_LEN="${VLLM_MAX_MODEL_LEN:-4096}"
-MAX_NUM_BATCHED_TOKENS="${VLLM_MAX_NUM_BATCHED_TOKENS:-4096}"
-GPU_MEM_UTIL="${VLLM_GPU_MEMORY_UTILIZATION:-0.82}"
+eager_extra=()
+if [[ "${VLLM_ENFORCE_EAGER:-0}" == "1" ]]; then
+  eager_extra+=(--enforce-eager)
+fi
+
+MAX_MODEL_LEN="${VLLM_MAX_MODEL_LEN:-8192}"
+MAX_NUM_BATCHED_TOKENS="${VLLM_MAX_NUM_BATCHED_TOKENS:-8192}"
+GPU_MEM_UTIL="${VLLM_GPU_MEMORY_UTILIZATION:-0.96}"
 
 exec .venv-dflash/bin/vllm serve QuantTrio/Qwen3.5-4B-AWQ \
   --language-model-only \
-  --enforce-eager \
+  "${eager_extra[@]}" \
   --dtype half \
   --attention-backend flash_attn \
   --max-num-batched-tokens "${MAX_NUM_BATCHED_TOKENS}" \

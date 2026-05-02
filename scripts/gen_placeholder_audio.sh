@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Step 4: fixed WAV inputs (plan: 16 kHz mono PCM; duration 30–60 s typical).
-# Outputs are gitignored. Default duration 40 s; shorten for faster dev replay:
+# Synthetic silent WAV fixtures for machinery tests — not a substitute for real samples
+# such as French_example.mp3 / French_example.wav. Default duration 40 s; shorten for CI:
 #   DURATION_SECONDS=5 bash scripts/gen_placeholder_audio.sh
 
 set -euo pipefail

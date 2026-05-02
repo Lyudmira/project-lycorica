@@ -725,7 +725,7 @@ async def websocket_session(ws: WebSocket) -> None:
                 session_id = f"s-{now_ms()}"
                 await fake_session(ws, send_lock, session_id)
             elif msg.get("type") == "start_replay":
-                file = msg.get("file", "zh_clear.wav")
+                file = msg.get("file", "French_example.wav")
                 wav_path = ROOT / "data" / "audio" / file
                 if not wav_path.exists():
                     await emit(
@@ -736,7 +736,7 @@ async def websocket_session(ws: WebSocket) -> None:
                 else:
                     await replay_audio_clock(ws, wav_path, send_lock)
             elif msg.get("type") == "start_replay_asr":
-                file = msg.get("file", "zh_clear.wav")
+                file = msg.get("file", "French_example.wav")
                 wav_path = ROOT / "data" / "audio" / file
                 if not wav_path.exists():
                     await emit(

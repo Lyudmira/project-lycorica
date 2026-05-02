@@ -99,14 +99,15 @@ Set `HF_TOKEN` if Hub warns about unauthenticated downloads.
 
 Both `run_vllm_dflash.sh` and `run_vllm_dflash_awq.sh` pass **`--language-model-only`** so Qwen3.5 runs in **text-only** mode (skip vision encoder), per Qwen README and [vLLM Qwen3.5 recipes](https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3.5.html).
 
-The AWQ launcher (`scripts/run_vllm_dflash_awq.sh`) uses conservative defaults for **~12GB** cards: **`--enforce-eager`**, **`max-model-len` 4096**, **`num_speculative_tokens` 8**, **`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`**, and **always enables DFlash** (`--speculative-config`). On startup it runs **`scripts/patch_vllm_qwen3_dflash_dtype.py`** once (idempotent) to align `hidden_states` dtype with the draft `fc` layer on AWQ main models — a small fix for current vLLM nightlies where matmul could otherwise fail with `float != Half`. Tune upward if you have VRAM headroom:
+The AWQ launcher (`scripts/run_vllm_dflash_awq.sh`) defaults to **speed / VRAM-heavy** tuning: DFlash **always on**, **`max-model-len` 8192**, **`max-num-batched-tokens` 8192**, **`gpu-memory-utilization` 0.96**, **`num_speculative_tokens` 16**, CUDA graphs **on**, and **`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`**. **`--enforce-eager`** is **off** unless you set **`VLLM_ENFORCE_EAGER=1`** (recommended on ~12GiB GPUs or when KV profiling OOMs). On startup it runs **`scripts/patch_vllm_qwen3_dflash_dtype.py`** once (idempotent) to align `hidden_states` dtype with the draft `fc` layer on AWQ main models.
 
 | Env (optional) | Meaning |
 |----------------|--------|
-| `VLLM_MAX_MODEL_LEN` | Default `4096`; raise toward `8192` on larger GPUs. |
-| `VLLM_MAX_NUM_BATCHED_TOKENS` | Default `4096`; match prefill chunking to `max-model-len` / workload. |
-| `VLLM_GPU_MEMORY_UTILIZATION` | Default `0.82`; vLLM fraction of total VRAM (leave margin on tight cards). |
-| `VLLM_NUM_SPECULATIVE_TOKENS` | Default `8`; lower reduces draft pressure, higher improves acceptance (more VRAM). |
+| `VLLM_MAX_MODEL_LEN` | Default **`8192`**; lower first if KV OOM before toggling eager. |
+| `VLLM_MAX_NUM_BATCHED_TOKENS` | Default **`8192`**; match workload / `max-model-len`. |
+| `VLLM_GPU_MEMORY_UTILIZATION` | Default **`0.96`** (aggressive allocator share). |
+| `VLLM_NUM_SPECULATIVE_TOKENS` | Default **`16`**; lower if draft VRAM dominates. |
+| `VLLM_ENFORCE_EAGER` | Set **`1`** to disable CUDAGraph-heavy paths (tighter VRAM, often slower). |
 
 ---
 
@@ -144,7 +145,7 @@ and/or log lines such as **`Uvicorn running`** / application startup complete on
 
 On one run, `EngineCore` **failed after** backbone + `eagle_head` `torch.compile` and warmup succeeded. The process then died during **KV cache initialization** / **`profile_cudagraph_memory`** with `torch.OutOfMemoryError` (e.g. needing ~1.16 GiB while only tens of MiB were free). The API process exited with `RuntimeError: Engine core initialization failed`, so **nothing listened on 8000**.
 
-**Mitigation in repo:** `run_vllm_dflash_awq.sh` enables **`--enforce-eager`**, lowers **`max-model-len` / batched-token caps**, trims **speculative token count**, sets **`expandable_segments`** by default, and applies the **DFlash dtype patch** above. If OOM persists, reduce **`VLLM_MAX_MODEL_LEN`** further or **`VLLM_NUM_SPECULATIVE_TOKENS`**.
+**Mitigation in repo historical note:** tightening **`max-model-len` / speculative tokens**, raising **`expandable_segments`**, **`VLLM_ENFORCE_EAGER=1`** (drops eager-off graph capture), **`VLLM_GPU_MEMORY_UTILIZATION`**, plus the **DFlash dtype patch** above. Prefer lowering **`VLLM_MAX_MODEL_LEN`** / speculative count before starving the allocator unless you deliberately run on small GPUs.
 
 ---
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Chunk /workspace/French_example.mp3 (or any media): each chunk -> Qwen3-ASR (vLLM)
+Chunk French_example.mp3 at repo root (or any media): each chunk -> Qwen3-ASR (vLLM)
 -> AWQ Qwen3.5 + DFlash (vLLM) English translation.
 
 Requires two running servers:
@@ -11,7 +11,7 @@ Example:
   CUDA_VISIBLE_DEVICES=1 bash scripts/run_vllm_qwen3_asr.sh &
   CUDA_VISIBLE_DEVICES=0 bash scripts/run_vllm_dflash_awq.sh &
   .venv-dflash/bin/python scripts/pipeline_french_mp3_asr_translate.py \\
-    --input /workspace/French_example.mp3 --chunk-seconds 30
+    --input ./French_example.mp3 --chunk-seconds 30
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from pathlib import Path
 
 from openai import OpenAI
 
-
+REPO_ROOT = Path(__file__).resolve().parents[1]
 def media_duration_seconds(path: Path) -> float:
     out = subprocess.check_output(
         [
@@ -93,7 +93,7 @@ def wait_models(url: str, name: str, timeout: float = 600.0) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--input", type=Path, default=Path("/workspace/French_example.mp3"))
+    p.add_argument("--input", type=Path, default=REPO_ROOT / "French_example.mp3")
     p.add_argument("--chunk-seconds", type=float, default=30.0)
     p.add_argument("--asr-base-url", default="http://127.0.0.1:8001/v1")
     p.add_argument("--trl-base-url", default="http://127.0.0.1:8000/v1")

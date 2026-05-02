@@ -75,11 +75,11 @@
       <button id="replay_asr" type="button">Start replay + ASR (fake)</button>
     </div>
     <div style="margin-top: 12px;">
-      <label class="label" for="mediaPath" style="display:block;margin-bottom:6px;">Media file (allowed under repo or /workspace)</label>
-      <input id="mediaPath" type="text" value="/workspace/French_example.mp3" spellcheck="false" style="width:min(720px, 95%); padding:10px; border-radius:10px; border:1px solid #333; background:#111; color:#eee; font-size:14px;" />
+      <label class="label" for="mediaPath" style="display:block;margin-bottom:6px;">Media file (repo root or /workspace; canonical sample)</label>
+      <input id="mediaPath" type="text" value="French_example.mp3" spellcheck="false" style="width:min(720px, 95%); padding:10px; border-radius:10px; border:1px solid #333; background:#111; color:#eee; font-size:14px;" />
       <button id="vllm_media" type="button" style="margin-top:8px;">Stream media (vLLM ASR → EN)</button>
     </div>
-    <p class="hint">WebSocket on first click. Placeholder WAVs (Step 4): <code>bash scripts/gen_placeholder_audio.sh</code> (default 40s; <code>DURATION_SECONDS=5</code> for quick tests). Validate: <code>python scripts/verify_step4_audio.py data/audio/*.wav</code>. Replay smoke: <code>python scripts/smoke_step5_replay_ws.py</code> (starts its own 2s WAV). Translation: <code>bash scripts/run_vllm_dflash_awq.sh</code>; <code>.venv-dflash/bin/python scripts/test_translate.py</code>. Dev server: <code>bash scripts/run_dev.sh</code> (same <code>.venv-dflash</code> as vLLM). File pipeline: ASR <code>bash scripts/run_vllm_qwen3_asr.sh</code> (:8001), translate AWQ on :8000; optional env <code>VLLM_ASR_OPENAI_BASE</code>, <code>VLLM_OPENAI_BASE</code>.</p>
+    <p class="hint">Place the benchmark MP3 at repo root as <code>French_example.mp3</code>. Replay uses WAV under <code>data/audio/</code>; e.g. <code>ffmpeg -y -i French_example.mp3 -ar 16000 -ac 1 -acodec pcm_s16le data/audio/French_example.wav</code>. Optional synthetic placeholders: <code>bash scripts/gen_placeholder_audio.sh</code>. Servers: translation <code>bash scripts/run_vllm_dflash_awq.sh</code> (:8000), ASR <code>bash scripts/run_vllm_qwen3_asr.sh</code> (:8001), UI <code>bash scripts/run_dev.sh</code>. Env: <code>VLLM_OPENAI_BASE</code>, <code>VLLM_ASR_OPENAI_BASE</code>.</p>
 
     <div class="panel">
       <div class="label">Running transcript (chunk FR / EN)</div>
@@ -202,7 +202,7 @@ document.getElementById("start").onclick = () => {
 document.getElementById("replay").onclick = () => {
   withConnection(() => {
     ws.send(
-      JSON.stringify({ type: "start_replay", file: "zh_clear.wav" })
+      JSON.stringify({ type: "start_replay", file: "French_example.wav" })
     );
   });
 };
@@ -222,7 +222,7 @@ document.getElementById("translate").onclick = () => {
 document.getElementById("replay_asr").onclick = () => {
   withConnection(() => {
     ws.send(
-      JSON.stringify({ type: "start_replay_asr", file: "zh_clear.wav" })
+      JSON.stringify({ type: "start_replay_asr", file: "French_example.wav" })
     );
   });
 };
@@ -233,7 +233,7 @@ document.getElementById("vllm_media").onclick = () => {
     ws.send(
       JSON.stringify({
         type: "start_vllm_media_pipeline",
-        path: path || "/workspace/French_example.mp3",
+        path: path || "French_example.mp3",
         chunk_seconds: 30,
       })
     );
