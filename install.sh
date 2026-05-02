@@ -71,12 +71,15 @@ setup_conda() {
 }
 
 create_or_update_env() {
-  if [[ -d "$MINICONDA_DIR/envs/$ENV_NAME" ]]; then
-    echo "Updating conda env $ENV_NAME from environment.yml"
-    conda env update -n "$ENV_NAME" -f "$ROOT/environment.yml" --prune
+  # Use -p so the env lands under MINICONDA_DIR/envs/$ENV_NAME regardless of global
+  # conda envs_dirs (e.g. a user ~/.condarc may prefer /venv and break install.sh paths).
+  local env_prefix="$MINICONDA_DIR/envs/$ENV_NAME"
+  if [[ -d "$env_prefix" ]]; then
+    echo "Updating conda env $ENV_NAME ($env_prefix) from environment.yml"
+    conda env update -p "$env_prefix" -f "$ROOT/environment.yml" --prune
   else
-    echo "Creating conda env $ENV_NAME from environment.yml"
-    conda env create -n "$ENV_NAME" -f "$ROOT/environment.yml"
+    echo "Creating conda env $ENV_NAME at $env_prefix from environment.yml"
+    conda env create -p "$env_prefix" -f "$ROOT/environment.yml"
   fi
 }
 

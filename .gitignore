@@ -1,5 +1,6 @@
 .venv*
 .miniconda3/
+conda_envs/
 __pycache__/
 *.pyc
 logs/
